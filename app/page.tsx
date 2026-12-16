@@ -29,12 +29,14 @@ import type {
   Diagnosis,
   DiagnoseResponse,
   Difficulty,
+  LearningContext,
   NextDifficulty,
   QuizQuestion,
   StudyPack,
   Summary,
   TutorQuestion,
 } from "./api/study/route";
+import { ContextPicker, toRequestContext, useStoredContext } from "@/components/ContextPicker";
 
 const font = Space_Grotesk({ subsets: ["latin"], display: "swap" });
 
@@ -1015,6 +1017,10 @@ export default function Home() {
   const [progress, setProgress] = useState<Progress>(EMPTY_PROGRESS);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [hydrated, setHydrated] = useState(false);
+  // What the student is studying (IB subject, SL/HL, topic). Sent with every request so the council can tailor itself.
+  const [context, setContext] = useStoredContext();
+  // The context the CURRENT pack was made with, so follow-up diagnoses use the same one.
+  const [packContext, setPackContext] = useState<LearningContext | undefined>(undefined);
   const seen = useRef(new Set<string>());
 
   // localStorage only exists in the browser, so load it after the first render.
@@ -1036,6 +1042,7 @@ export default function Home() {
     const trimmed = text.trim();
     if (loading || trimmed.length < 3) return;
 
+    const requestContext = toRequestContext(context);
     setMaterial(text);
     setLoading(true);
     setError("");
@@ -1045,7 +1052,7 @@ export default function Home() {
       const response = await fetch("/api/study", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode: "study", material: text }),
+        body: JSON.stringify({ mode: "study", material: text, context: requestContext }),
       });
       const data: unknown = await response.json().catch(() => null);
       if (!response.ok || !data) {
@@ -1057,10 +1064,12 @@ export default function Home() {
       }
       if (!isStudyPack(data)) throw new Error("The server sent an unexpected response. Try again.");
 
-      const title = data.summary.ok ? data.summary.data.title : trimmed.slice(0, 60);
+      // The student's own topic text stays the same between runs, so progress is not split by the AI's changing title.
+      const title = data.topicLabel ?? (data.summary.ok ? data.summary.data.title : trimmed.slice(0, 60));
       seen.current.clear();
       setPack(data);
       setPackMaterial(text);
+      setPackContext(requestContext);
       setTopic(title);
       setPackId((n) => n + 1);
       setTab("summary");
@@ -1087,6 +1096,7 @@ export default function Home() {
     setError("");
     setMaterial(session.material);
     setPackMaterial(session.material);
+    setPackContext(undefined);
     setTopic(session.topic);
     setPack(session.pack);
     setPackId((n) => n + 1);
@@ -1163,6 +1173,7 @@ export default function Home() {
         difficulty: progress.level,
         source: input.source,
         recentMisses: progress.streakMisses,
+        context: packContext,
       }),
     });
     const data: unknown = await response.json().catch(() => null);
@@ -1284,7 +1295,9 @@ export default function Home() {
                 {material.length} / {MAX_INPUT_CHARS}
               </p>
 
-              <p className="mb-2 mt-2 text-xs font-bold uppercase tracking-wide text-slate-600">
+              <ContextPicker value={context} onChange={setContext} disabled={loading} />
+
+              <p className="mb-2 mt-4 text-xs font-bold uppercase tracking-wide text-slate-600">
                 ⚡ One-click demos — each builds a full study pack
               </p>
               <div className="flex flex-wrap gap-2">
