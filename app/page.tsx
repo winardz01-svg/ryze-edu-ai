@@ -958,12 +958,12 @@ const FEATURES = [
 const BENTO_AGENTS = [
   { icon: BookOpen, name: "Summarizer", model: "gemma-4-31b-it", text: "Extracts the key concepts into a 5-bullet study summary.", color: "border-l-violet-600" },
   { icon: MessageCircleQuestion, name: "Socratic Tutor", model: "nemotron-3-ultra", text: "Three step-by-step questions — hints stay hidden until you ask.", color: "border-l-fuchsia-500" },
-  { icon: ListChecks, name: "Quiz Master", model: "muse-ember-1.1", text: "Three multiple-choice questions with explanations.", color: "border-l-cyan-400" },
+  { icon: ListChecks, name: "Quiz Master", model: "gemma-4-26b-a4b", text: "Three multiple-choice questions with explanations.", color: "border-l-cyan-400" },
   { icon: Lightbulb, name: "Analogy", model: "openrouter/free", text: "The hardest concept, explained with a pop-culture analogy.", color: "border-l-amber-400" },
 ];
 
 const TERMINAL_LINES = [
-  { c: "text-slate-400", t: "$ study-council --topic \"Bernoulli's principle\"" },
+  { c: "text-slate-400", t: "$ TraceLearn --topic \"Bernoulli's principle\"" },
   { c: "text-cyan-300", t: "[council] dispatching 4 agents in parallel…" },
   { c: "text-violet-300", t: "[summarizer] ✓ 5 key concepts extracted" },
   { c: "text-fuchsia-300", t: "[tutor]      ✓ 3 Socratic questions ready" },
@@ -1019,9 +1019,12 @@ export default function Home() {
 
   // localStorage only exists in the browser, so load it after the first render.
   useEffect(() => {
-    setProgress(loadProgress());
-    setSessions(loadSessions());
-    setHydrated(true);
+    const id = window.setTimeout(() => {
+      setProgress(loadProgress());
+      setSessions(loadSessions());
+      setHydrated(true);
+    }, 0);
+    return () => window.clearTimeout(id);
   }, []);
 
   useEffect(() => {
@@ -1207,7 +1210,7 @@ export default function Home() {
             <span className="rounded-lg bg-black p-1.5 text-white">
               <GraduationCap className="h-4 w-4" />
             </span>
-            Study Council
+            TraceLearn
           </a>
           <div className="hidden items-center gap-6 text-sm font-medium text-slate-700 sm:flex">
             <a href="#features" className={`hover:text-violet-700 ${FOCUS}`}>Features</a>
@@ -1453,7 +1456,7 @@ export default function Home() {
           <SectionTitle
             badge="Pricing"
             title="Free today — fancier tomorrow"
-            sub="Concept tiers for illustration. Study Council is free during the hackathon and there's no checkout."
+            sub="Concept tiers for illustration. TraceLearn is free during the hackathon and there's no checkout."
           />
           <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
             {TIERS.map((tier) => (
@@ -1506,7 +1509,7 @@ export default function Home() {
       <footer className="mt-10 border-t border-black/10 bg-white/70 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 px-4 py-8 text-sm text-slate-700 sm:flex-row">
           <p className="flex items-center gap-2 font-semibold text-black">
-            <GraduationCap className="h-4 w-4" /> Study Council
+            <GraduationCap className="h-4 w-4" /> TraceLearn
             <span className="font-normal text-slate-600">— a Ryze Hacks 2026 project 💜</span>
           </p>
           <div className="flex gap-5">
