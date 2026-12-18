@@ -1,5 +1,7 @@
 "use client";
 
+import { MisconceptionReport, type DiagnosisBreakdown } from "../components/MisconceptionReport";
+import { MindMap } from "../components/MindMap";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Space_Grotesk } from "next/font/google";
 import {
@@ -77,19 +79,55 @@ const PRESETS = [
 ];
 
 function SummaryView({ summary }: { summary: Summary }) {
+  const [view, setView] = useState<"list" | "map">("list");
+
   return (
     <div>
-      <h3 className="mb-5 text-xl font-bold tracking-tight">{summary.title}</h3>
-      <ol className="space-y-3">
-        {summary.bullets.map((bullet, i) => (
-          <li key={i} className="flex gap-3">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-700 to-fuchsia-500 text-xs font-bold text-white shadow-lg">
-              {i + 1}
-            </span>
-            <p className="leading-relaxed text-slate-800">{bullet}</p>
-          </li>
-        ))}
-      </ol>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-xl font-bold tracking-tight">{summary.title}</h3>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setView("list")}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+              view === "list"
+                ? "bg-slate-900 text-white"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+            }`}
+          >
+            Key Points
+          </button>
+          <button
+            type="button"
+            onClick={() => setView("map")}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+              view === "map"
+                ? "bg-violet-700 text-white"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+            }`}
+          >
+            Mind Map
+          </button>
+        </div>
+      </div>
+
+      {view === "map" ? (
+        <MindMap
+          topic={summary.title}
+          bullets={summary.bullets}
+        />
+      ) : (
+        <ol className="space-y-3">
+          {summary.bullets.map((bullet, i) => (
+            <li key={i} className="flex gap-3">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-700 to-fuchsia-500 text-xs font-bold text-white shadow-lg">
+                {i + 1}
+              </span>
+              <p className="leading-relaxed text-slate-800">{bullet}</p>
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }
@@ -513,12 +551,46 @@ function TutorItem({
   const [diag, run] = useDiagnosis(adaptive);
   const busy = diag.status === "loading";
 
-  return (
+  const [breakdown, setBreakdown] = useState<DiagnosisBreakdown | null>(null);
+  const [followUpPrompt, setFollowUpPrompt] = useState<string | null>(null);
+
+  async function handleCheckReasoning() {
+    const activeQuestion = followUpPrompt || item.question;
+    const trimmed = text.trim();
+    if (!trimmed) return;
+
+    void run({
+      question: activeQuestion,
+      studentAnswer: trimmed,
+      correctAnswer: "",
+      source: "tutor",
+      countMiss: true,
+    });
+
+    try {
+      const res = await fetch("/api/diagnose", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: activeQuestion,
+          answer: trimmed,
+        }),
+      });
+      const json = await res.json();
+      if (json.ok && json.data) {
+        setBreakdown(json.data);
+      }
+    } catch {
+      // DiagnosisCard still handles primary feedback if this request fails
+    }
+  }
+  
+return (
     <li className="rounded-2xl border border-l-4 border-black/10 border-l-fuchsia-500 bg-white p-4 shadow-lg">
       <p className="mb-1 inline-block rounded-full bg-fuchsia-100 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-fuchsia-800">
         Step {index + 1}
       </p>
-      <p className="mt-1 font-semibold leading-relaxed">{item.question}</p>
+      <p className="mt-1 font-semibold leading-relaxed">{followUpPrompt || item.question}</p>
       <textarea
         aria-label={`Your answer to step ${index + 1}`}
         value={text}
@@ -531,15 +603,7 @@ function TutorItem({
         <button
           type="button"
           disabled={busy || !text.trim()}
-          onClick={() =>
-            void run({
-              question: item.question,
-              studentAnswer: text.trim(),
-              correctAnswer: "",
-              source: "tutor",
-              countMiss: true,
-            })
-          }
+          onClick={() => void handleCheckReasoning()}
           className={`group flex items-center gap-2 rounded-xl bg-black px-4 py-2 text-sm font-semibold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-violet-900 hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Target className="h-4 w-4" />}
@@ -551,7 +615,21 @@ function TutorItem({
           <p className="mt-2 rounded-xl bg-amber-100 p-3 text-amber-950">{item.hint}</p>
         </details>
       </div>
+
       <DiagnosisCard state={diag} adaptive={adaptive} />
+
+      {breakdown && (
+        <div className="mt-4">
+          <MisconceptionReport
+            diagnosis={breakdown}
+            onTryFollowUp={(q) => {
+              setFollowUpPrompt(q);
+              setBreakdown(null);
+              setText("");
+            }}
+          />
+        </div>
+      )}
     </li>
   );
 }
@@ -692,7 +770,7 @@ function AgentPanel({ id, pack, adaptive }: { id: AgentId; pack: StudyPack; adap
     return (
       <div role="alert" className="flex gap-3 rounded-2xl bg-rose-50 p-4 text-rose-900">
         <AlertCircle className="h-5 w-5 shrink-0" />
-        <p>This agent could not finish — {result.error} Generate again to retry.</p>
+        <p>This agent could not finish — {result.error.replace(/\.$/, "")}. Generate again to retry.</p>
       </div>
     );
   }

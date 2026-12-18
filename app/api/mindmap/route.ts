@@ -1,0 +1,179 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { AuthError, runAgent } from "../../../lib/ai/openrouter";
+
+export const maxDuration = 60;
+
+const MindMapSchema = z.object({
+  center: z.string().min(1),
+  ibFocus: z.string().optional(),
+  branches: z
+    .array(
+      z.object({
+        label: z.string().min(1),
+        color: z.enum(["violet", "emerald", "sky", "amber", "rose"]),
+        subtopics: z
+          .array(
+            z.object({
+              label: z.string().min(1),
+              details: z.array(z.string().min(1)).min(1).max(3),
+            }),
+          )
+          .min(2)
+          .max(3),
+      }),
+    )
+    .min(3)
+    .max(5),
+});
+
+export type IBBranch = z.infer<typeof MindMapSchema>["branches"][number];
+export type IBMindMap = z.infer<typeof MindMapSchema>;
+
+const SYSTEM_PROMPT = `You are an IB Diploma Programme curriculum tutor.
+Output ONLY a single raw JSON object (no markdown, no intro text, no trailing notes).
+
+Schema:
+{
+  "center": "Short Topic Title",
+  "ibFocus": "One-sentence IB syllabus or exam connection",
+  "branches": [
+    {
+      "label": "PILLAR NAME",
+      "color": "violet" | "emerald" | "sky" | "amber" | "rose",
+      "subtopics": [
+        {
+          "label": "Sub-concept",
+          "details": ["Short IB fact/mechanism", "Contrast or example"]
+        }
+      ]
+    }
+  ]
+}
+
+Rules:
+- 4 main branches with distinct colors ("violet", "emerald", "sky", "amber").
+- 2 to 3 subtopics per branch, and 2 short details per subtopic.
+- Go beyond the summary with accurate IB concepts, mechanisms, and exam links.
+- Keep every string concise (2-7 words).`;
+
+function extractJson(raw: string): IBMindMap {
+  const cleaned = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/, "");
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end === -1) {
+    throw new Error("Model did not return valid mind map JSON.");
+  }
+  return MindMapSchema.parse(JSON.parse(cleaned.slice(start, end + 1)));
+}
+
+function buildFallbackMap(topic: string, rawBullets: string[]): IBMindMap {
+  const colors: IBBranch["color"][] = ["violet", "emerald", "sky", "amber"];
+  const items = rawBullets.length > 0 ? rawBullets : [topic];
+
+  const branches: IBBranch[] = items.slice(0, 4).map((b, idx) => {
+    const clean = b.replace(/^Key concept:\s*/i, "").trim();
+    const clauses = clean
+      .split(/[,;—–-]|\b(?:where|which|giving|leading|through)\b/i)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 4);
+
+    const hubWords = clean.split(/\s+/).slice(0, 3).join(" ").toUpperCase();
+
+    return {
+      label: hubWords || `CONCEPT ${idx + 1}`,
+      color: colors[idx % colors.length],
+      subtopics: [
+        {
+          label: "Core Mechanism",
+          details: [
+            clauses[0]?.slice(0, 45) || clean.slice(0, 45),
+            clauses[1]?.slice(0, 45) || "Identify key structural features",
+          ],
+        },
+        {
+          label: "IB Exam Link",
+          details: [
+            clauses[2]?.slice(0, 45) || "Explain cause-and-effect in Paper 2",
+            "Compare with related syllabus models",
+          ],
+        },
+      ],
+    };
+  });
+
+  while (branches.length < 3) {
+    const idx = branches.length;
+    branches.push({
+      label: idx === 1 ? "EVIDENCE & DATA" : "IB PAPER 2 FOCUS",
+      color: colors[idx % colors.length],
+      subtopics: [
+        {
+          label: "Key Evaluation",
+          details: ["Outline supporting evidence", "State limitations of the model"],
+        },
+        {
+          label: "Command Terms",
+          details: ["Distinguish vs. Explain", "Link structure to function"],
+        },
+      ],
+    });
+  }
+
+  return {
+    center: topic.split(/\s+/).slice(0, 4).join(" "),
+    ibFocus: "IB Diploma Concept Breakdown — click any node to inspect or expand.",
+    branches,
+  };
+}
+
+export async function POST(request: Request) {
+  const body = await request.json().catch(() => null);
+  const topic = typeof body?.topic === "string" ? body.topic.trim() : "";
+  const material = typeof body?.material === "string" ? body.material.trim() : "";
+  const rawBullets = Array.isArray(body?.bullets)
+    ? body.bullets.filter((b: unknown): b is string => typeof b === "string")
+    : [];
+  const bullets = rawBullets.join("\n- ");
+  const expandBranch = typeof body?.expandBranch === "string" ? body.expandBranch.trim() : "";
+
+  const apiKey =
+    (typeof body?.apiKey === "string" && body.apiKey.trim()) ||
+    process.env.OPENROUTER_API_KEY ||
+    "";
+
+  if (!apiKey) {
+    return NextResponse.json({ ok: false, error: "Missing OpenRouter API key." }, { status: 400 });
+  }
+  if (!topic && !material) {
+    return NextResponse.json({ ok: false, error: "Missing study topic." }, { status: 400 });
+  }
+
+  const userPrompt = expandBranch
+    ? `Expand "${expandBranch}" under topic "${topic}" into an IB mind map.\nContext:\n${(material || bullets).slice(0, 2500)}`
+    : `Topic: ${topic}\nSummary:\n- ${bullets}\nNotes:\n${material.slice(0, 2500)}\nBuild an IB revision mind map expanding on these concepts.`;
+
+  try {
+    const result = await runAgent("summary", apiKey, SYSTEM_PROMPT, userPrompt, extractJson, 0.3);
+    if (!result.ok) {
+      return NextResponse.json({
+        ok: true,
+        data: buildFallbackMap(expandBranch || topic, rawBullets),
+        model: "fallback-structured",
+      });
+    }
+    return NextResponse.json({ ok: true, data: result.data, model: result.model });
+  } catch (err) {
+    if (err instanceof AuthError) {
+      return NextResponse.json({ ok: false, error: err.message }, { status: 401 });
+    }
+    return NextResponse.json({
+      ok: true,
+      data: buildFallbackMap(expandBranch || topic, rawBullets),
+      model: "fallback-structured",
+    });
+  }
+}
