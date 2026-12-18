@@ -15,6 +15,7 @@ import { contextBlock, parseLearningContext } from "@/lib/ai/context";
 import { asText, isRecord } from "@/lib/ai/json";
 import { runAgent } from "@/lib/ai/openrouter";
 import { generateStudyPack } from "@/lib/ai/study";
+import { ConfidenceSchema } from "@/lib/contracts";
 import type { Diagnosis, DiagnoseResponse, Difficulty, NextDifficulty } from "@/lib/contracts";
 
 // Must stay in this file: Next.js reads route config from the route module itself.
@@ -77,6 +78,9 @@ async function handleDiagnose(apiKey: string, body: Record<string, unknown>) {
   if (!parsedContext.ok) return bad(parsedContext.error);
   const context = parsedContext.context;
 
+  // Optional. An unknown value is ignored rather than rejected, since it only adds context.
+  const confidence = ConfidenceSchema.safeParse(body.confidence);
+
   const recentMisses =
     typeof body.recentMisses === "number" && Number.isFinite(body.recentMisses)
       ? Math.min(10, Math.max(0, Math.floor(body.recentMisses)))
@@ -106,6 +110,7 @@ async function handleDiagnose(apiKey: string, body: Record<string, unknown>) {
     `<question>\n${neutralize(question)}\n</question>`,
     `<reference_answer>\n${correctAnswer ? neutralize(correctAnswer) : "(none given)"}\n</reference_answer>`,
     `<answer_type>${source === "quiz" ? "one multiple-choice option the student picked" : "free-text reasoning the student wrote"}</answer_type>`,
+    ...(confidence.success ? [`<student_confidence>${confidence.data}</student_confidence>`] : []),
     `<student_answer>\n${neutralize(studentAnswer)}\n</student_answer>`,
   ].join("\n");
 
