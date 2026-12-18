@@ -1,36 +1,69 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Ryze Edu AI — TraceLearn
 
-## Getting Started
+TraceLearn is an IB-focused learning companion. It combines AI-supported study and reasoning diagnosis with local workload planning and optional well-being reflection.
 
-First, run the development server:
+## Requirements
+
+- Node.js 22 or newer (the project was originally developed with Next.js 16).
+- An OpenRouter API key for AI-powered StudyPack and diagnosis features.
+
+## Run locally
+
+1. Extract this project folder.
+2. Open a terminal in the folder containing `package.json`.
+3. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+4. Create `.env.local` by copying `.env.example`, then add your own OpenRouter key:
+
+   ```env
+   OPENROUTER_API_KEY=your_actual_key
+   ```
+
+   Keep `.env.local` private. Never commit it or share it in screenshots.
+
+5. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+6. Open http://localhost:3000.
+
+To test the production build:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run build
+npm run start
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Current features
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### AI learning
+- Four-agent StudyPack: summary, Socratic tutor, quiz, and analogy.
+- Answer and reasoning diagnosis with evidence checks and insufficient-evidence safeguards.
+- Adaptive difficulty and follow-up questions.
+- Misconception tracking and the existing interactive Mind Map.
+- Progress and saved study sessions in the current browser.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### IB workload and well-being
+- Add and manage assessments, homework, IA, EE, TOK, CAS, and revision commitments.
+- Due-date and estimated-effort overview.
+- IB Survival Mode priority sequence based on entered deadlines and effort.
+- Optional self-reported energy and overwhelm check-ins.
+- Sustainable session-length suggestions.
+- Private learning reflections.
 
-## Learn More
+## Data and privacy notes
 
-To learn more about Next.js, take a look at the following resources:
+- Study progress and sessions use browser local storage.
+- Workload items, check-ins, and reflections are also stored in browser local storage on this device/browser; they are not synced to an account.
+- The optional check-ins are self-reflection prompts, not medical or mental-health assessments.
+- Study material submitted to AI features is sent to third-party AI models through OpenRouter. Do not submit sensitive personal information.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Important
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+This is an early student project. AI output can be inaccurate; students should verify important academic information against their course materials and teacher guidance.

@@ -1,6 +1,10 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { MisconceptionReport, type DiagnosisBreakdown } from "../components/MisconceptionReport";
+import { MindMap } from "../components/MindMap";
+import { FormEvent, useEffect, useId, useRef, useState } from "react";
+import type { CSSProperties } from "react";
+import type { Confidence } from "@/lib/contracts";
 import { Space_Grotesk } from "next/font/google";
 import {
   AlertCircle,
@@ -11,6 +15,8 @@ import {
   ChevronDown,
   GraduationCap,
   History,
+  Heart,
+  Home as HomeIcon,
   Lightbulb,
   ListChecks,
   Loader2,
@@ -77,19 +83,55 @@ const PRESETS = [
 ];
 
 function SummaryView({ summary }: { summary: Summary }) {
+  const [view, setView] = useState<"list" | "map">("list");
+
   return (
     <div>
-      <h3 className="mb-5 text-xl font-bold tracking-tight">{summary.title}</h3>
-      <ol className="space-y-3">
-        {summary.bullets.map((bullet, i) => (
-          <li key={i} className="flex gap-3">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-700 to-fuchsia-500 text-xs font-bold text-white shadow-lg">
-              {i + 1}
-            </span>
-            <p className="leading-relaxed text-slate-800">{bullet}</p>
-          </li>
-        ))}
-      </ol>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-xl font-bold tracking-tight">{summary.title}</h3>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setView("list")}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+              view === "list"
+                ? "bg-slate-900 text-white"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+            }`}
+          >
+            Key Points
+          </button>
+          <button
+            type="button"
+            onClick={() => setView("map")}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+              view === "map"
+                ? "bg-violet-700 text-white"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+            }`}
+          >
+            Mind Map
+          </button>
+        </div>
+      </div>
+
+      {view === "map" ? (
+        <MindMap
+          topic={summary.title}
+          bullets={summary.bullets}
+        />
+      ) : (
+        <ol className="space-y-3">
+          {summary.bullets.map((bullet, i) => (
+            <li key={i} className="flex gap-3">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-700 to-fuchsia-500 text-xs font-bold text-white shadow-lg">
+                {i + 1}
+              </span>
+              <p className="leading-relaxed text-slate-800">{bullet}</p>
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }
@@ -106,9 +148,15 @@ const MAX_MISCONCEPTIONS = 30;
 const LEVELS: Difficulty[] = ["easy", "medium", "hard"];
 const LEVEL_LABEL: Record<Difficulty, string> = { easy: "Easy", medium: "Medium", hard: "Hard" };
 const NEXT_LABEL: Record<NextDifficulty, string> = {
-  easier: "Next question: easier ↓",
-  same: "Next question: same level →",
-  harder: "Next question: harder ↑",
+  easier: "Follow-up difficulty: easier ↓",
+  same: "Follow-up difficulty: same →",
+  harder: "Follow-up difficulty: harder ↑",
+};
+
+const CONFIDENCE_LABEL: Record<Confidence, string> = {
+  unsure: "Unsure",
+  fairly: "Fairly sure",
+  sure: "Sure",
 };
 
 interface Misconception {
@@ -125,6 +173,11 @@ interface Progress {
   quizCorrect: number;
   followUps: number;
   followUpCorrect: number;
+  /** Quiz answers the student flagged as guesses. Reported separately so they do not look like mastery. */
+  guesses: number;
+  /** Socratic rethinks: tries after a guiding question, and how many ended in a correct explanation. */
+  rethinks: number;
+  rethinksSolved: number;
   /** Misses in a row. Sent to the server so repeated mistakes lower the difficulty. */
   streakMisses: number;
   level: Difficulty;
@@ -144,6 +197,9 @@ const EMPTY_PROGRESS: Progress = {
   quizCorrect: 0,
   followUps: 0,
   followUpCorrect: 0,
+  guesses: 0,
+  rethinks: 0,
+  rethinksSolved: 0,
   streakMisses: 0,
   level: "medium",
   misconceptions: [],
@@ -213,6 +269,9 @@ function loadProgress(): Progress {
     quizCorrect: num(raw.quizCorrect),
     followUps: num(raw.followUps),
     followUpCorrect: num(raw.followUpCorrect),
+    guesses: num(raw.guesses),
+    rethinks: num(raw.rethinks),
+    rethinksSolved: num(raw.rethinksSolved),
     streakMisses: num(raw.streakMisses),
     level: LEVELS.includes(raw.level as Difficulty) ? (raw.level as Difficulty) : "medium",
     misconceptions,
@@ -273,6 +332,10 @@ interface DiagnoseInput {
   source: AnswerSource;
   /** True when this diagnosis is the first sign of a miss (so it should extend the miss streak). */
   countMiss: boolean;
+  /** How sure the student said they were. Optional. */
+  confidence?: Confidence;
+  /** Set on a Socratic retry: the misconception label the student is trying to get past. */
+  rethinkOf?: string | null;
 }
 
 /** Everything the quiz and tutor views need from the page, passed down as one object. */
@@ -281,6 +344,7 @@ interface Adaptive {
   diagnose: (input: DiagnoseInput) => Promise<DiagnoseResponse>;
   recordQuiz: (correct: boolean) => void;
   recordFollowUp: (label: string | null, correct: boolean) => void;
+  recordGuess: () => void;
 }
 
 type DiagState =
@@ -343,6 +407,95 @@ function OptionButton({
   );
 }
 
+function ConfidencePicker({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: Confidence | undefined;
+  onChange: (value: Confidence | undefined) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div role="group" aria-label="How sure are you? (optional)" className="mb-3 flex flex-wrap items-center gap-2">
+      <span className="text-xs font-bold uppercase tracking-wide text-slate-600">How sure are you?</span>
+      {(Object.keys(CONFIDENCE_LABEL) as Confidence[]).map((key) => (
+        <button
+          key={key}
+          type="button"
+          disabled={disabled}
+          aria-pressed={value === key}
+          onClick={() => onChange(value === key ? undefined : key)}
+          className={`rounded-full px-3 py-1 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS} ${
+            value === key ? "bg-black text-white" : "bg-slate-100 text-slate-800 hover:bg-slate-200"
+          }`}
+        >
+          {CONFIDENCE_LABEL[key]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** "Answer + reasoning": a free-text box that asks WHY, plus an honest way to say "I guessed". */
+function ReasonBox({
+  onSubmit,
+  onGuess,
+  busy,
+  label,
+  placeholder,
+  submitLabel,
+}: {
+  onSubmit: (text: string) => void;
+  onGuess?: () => void;
+  busy: boolean;
+  label: string;
+  placeholder: string;
+  submitLabel: string;
+}) {
+  const [text, setText] = useState("");
+  const id = useId();
+  return (
+    <div className="mt-3">
+      <label htmlFor={id} className="mb-1 block text-sm font-semibold">
+        {label}
+      </label>
+      <textarea
+        id={id}
+        value={text}
+        onChange={(e: { target: { value: string } }) => setText(e.target.value)}
+        rows={2}
+        placeholder={placeholder}
+        className={`w-full rounded-xl border border-black/10 bg-slate-50 p-3 text-sm outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-200 ${FOCUS}`}
+      />
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={busy || !text.trim()}
+          onClick={() => {
+            onSubmit(text.trim());
+            setText("");
+          }}
+          className={`group flex items-center gap-2 rounded-xl bg-black px-4 py-2 text-sm font-semibold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-violet-900 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
+        >
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Target className="h-4 w-4" />}
+          {submitLabel}
+        </button>
+        {onGuess && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={onGuess}
+            className={`rounded-xl border border-black/10 bg-white px-3 py-2 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-50 ${FOCUS}`}
+          >
+            I just guessed
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function FollowUp({
   question,
   label,
@@ -398,18 +551,26 @@ function FollowUp({
   );
 }
 
+/** Adapts the one-shot diagnosis to the 4-part report component. */
+function toBreakdown(d: Diagnosis): DiagnosisBreakdown {
+  return {
+    understands: d.understood ?? [],
+    misunderstands: d.misunderstood ?? [],
+    evidence: d.evidence ? [`“${d.evidence}”`] : [],
+    underlyingMisconception: d.misconceptionLabel ?? "Unnamed misconception",
+  };
+}
+
 function DiagnosisCard({
   state,
   adaptive,
-  onExplain,
+  onRethink,
 }: {
   state: DiagState;
   adaptive: Adaptive;
-  /** Quiz flow only: lets a student who guessed write out their reasoning. */
-  onExplain?: (text: string) => void;
+  /** Socratic intervention: the student revises their thinking and the council checks it again. */
+  onRethink?: (text: string, label: string | null) => void;
 }) {
-  const [explanation, setExplanation] = useState("");
-
   if (state.status === "idle") return null;
 
   if (state.status === "loading") {
@@ -448,35 +609,33 @@ function DiagnosisCard({
       </div>
       <p className="mt-3 leading-relaxed text-slate-800">{d.reasoningExplanation}</p>
 
-      {d.diagnosisStatus === "insufficient_evidence" &&
-        (onExplain ? (
-          <div className="mt-3">
-            <label className="mb-1 block text-sm font-semibold" htmlFor={`explain-${state.result.diagnosis.reasoningExplanation.length}`}>
-              Why did you pick that?
-            </label>
-            <textarea
-              id={`explain-${state.result.diagnosis.reasoningExplanation.length}`}
-              value={explanation}
-              onChange={(e: { target: { value: string } }) => setExplanation(e.target.value)}
-              rows={2}
-              placeholder="e.g. I thought … because …"
-              className={`w-full rounded-xl border border-black/10 bg-slate-50 p-3 text-sm outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-200 ${FOCUS}`}
-            />
-            <button
-              type="button"
-              disabled={!explanation.trim()}
-              onClick={() => onExplain(explanation.trim())}
-              className={`group mt-2 flex items-center gap-2 rounded-xl bg-black px-4 py-2 text-sm font-semibold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-violet-900 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
-            >
-              Check my explanation
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </button>
+      {d.diagnosisStatus === "insufficient_evidence" && (
+        <p className="mt-3 text-sm font-medium text-amber-900">
+          Add more detail in the reasoning box — say what you think happens and why — then check again.
+        </p>
+      )}
+
+      {d.diagnosisStatus === "misconception_detected" &&
+        ((d.understood?.length ?? 0) > 0 || (d.misunderstood?.length ?? 0) > 0) && (
+          <div className="mt-4">
+            <MisconceptionReport diagnosis={toBreakdown(d)} />
           </div>
-        ) : (
-          <p className="mt-3 text-sm font-medium text-amber-900">
-            Add more detail in the box above — say what you think happens and why — then check again.
-          </p>
-        ))}
+        )}
+
+      {d.diagnosisStatus === "misconception_detected" && d.socraticPrompt && onRethink && (
+        <div className="mt-4 rounded-2xl border border-l-4 border-black/10 border-l-amber-400 bg-amber-50 p-4">
+          <p className="text-xs font-bold uppercase tracking-wide text-amber-900">🧭 Think about this first</p>
+          <p className="mt-1 font-semibold leading-relaxed text-amber-950">{d.socraticPrompt}</p>
+          <ReasonBox
+            key={d.socraticPrompt}
+            busy={false}
+            label="Revise your answer with that in mind"
+            placeholder="Now I think … because …"
+            submitLabel="Try again"
+            onSubmit={(text) => onRethink(text, d.misconceptionLabel)}
+          />
+        </div>
+      )}
 
       {d.followUpQuestion && (
         <FollowUp
@@ -513,6 +672,20 @@ function TutorItem({
   const [diag, run] = useDiagnosis(adaptive);
   const busy = diag.status === "loading";
 
+  const [confidence, setConfidence] = useState<Confidence | undefined>(undefined);
+
+  function check(answer: string, rethinkOf: string | null = null) {
+    void run({
+      question: item.question,
+      studentAnswer: answer,
+      correctAnswer: "",
+      source: "tutor",
+      countMiss: !rethinkOf,
+      confidence,
+      rethinkOf: rethinkOf ?? undefined,
+    });
+  }
+
   return (
     <li className="rounded-2xl border border-l-4 border-black/10 border-l-fuchsia-500 bg-white p-4 shadow-lg">
       <p className="mb-1 inline-block rounded-full bg-fuchsia-100 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-fuchsia-800">
@@ -527,19 +700,14 @@ function TutorItem({
         rows={3}
         className={`mt-3 w-full rounded-xl border border-black/10 bg-slate-50 p-3 text-sm outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-200 ${FOCUS}`}
       />
-      <div className="mt-2 flex flex-wrap items-center gap-3">
+      <div className="mt-3">
+        <ConfidencePicker value={confidence} onChange={setConfidence} disabled={busy} />
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
           disabled={busy || !text.trim()}
-          onClick={() =>
-            void run({
-              question: item.question,
-              studentAnswer: text.trim(),
-              correctAnswer: "",
-              source: "tutor",
-              countMiss: true,
-            })
-          }
+          onClick={() => check(text.trim())}
           className={`group flex items-center gap-2 rounded-xl bg-black px-4 py-2 text-sm font-semibold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-violet-900 hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Target className="h-4 w-4" />}
@@ -551,7 +719,8 @@ function TutorItem({
           <p className="mt-2 rounded-xl bg-amber-100 p-3 text-amber-950">{item.hint}</p>
         </details>
       </div>
-      <DiagnosisCard state={diag} adaptive={adaptive} />
+
+      <DiagnosisCard state={diag} adaptive={adaptive} onRethink={(answer, label) => check(answer, label)} />
     </li>
   );
 }
@@ -580,8 +749,11 @@ function QuizItem({
   adaptive: Adaptive;
 }) {
   const [diag, run] = useDiagnosis(adaptive);
+  const [confidence, setConfidence] = useState<Confidence | undefined>(undefined);
+  const [guessed, setGuessed] = useState(false);
   const locked = chosen !== undefined;
   const wrong = locked && chosen !== q.correctIndex;
+  const busy = diag.status === "loading";
 
   function pick(option: number) {
     if (locked) return;
@@ -595,11 +767,13 @@ function QuizItem({
         correctAnswer: q.options[q.correctIndex],
         source: "quiz",
         countMiss: false,
+        confidence,
       });
     }
   }
 
-  function explain(text: string) {
+  /** The student explains WHY (or revises after a Socratic question). Right answers get checked too. */
+  function explain(text: string, rethinkOf: string | null = null) {
     if (chosen === undefined) return;
     void run({
       question: `${q.question}\nThe student picked: ${q.options[chosen]}`,
@@ -607,6 +781,8 @@ function QuizItem({
       correctAnswer: q.options[q.correctIndex],
       source: "tutor",
       countMiss: false,
+      confidence,
+      rethinkOf: rethinkOf ?? undefined,
     });
   }
 
@@ -615,6 +791,7 @@ function QuizItem({
       <legend className="px-1 font-semibold">
         {index + 1}. {q.question}
       </legend>
+      {!locked && <ConfidencePicker value={confidence} onChange={setConfidence} />}
       <div className="mt-2 space-y-2">
         {q.options.map((option, oi) => (
           <OptionButton
@@ -640,7 +817,21 @@ function QuizItem({
           {q.explanation}
         </p>
       )}
-      {wrong && <DiagnosisCard state={diag} adaptive={adaptive} onExplain={explain} />}
+      {locked && !guessed && (diag.status !== "done" || diag.result.diagnosis.diagnosisStatus === "insufficient_evidence") && (
+        <ReasonBox
+          busy={busy}
+          label={wrong ? "Why did you pick that?" : "Nice — what was your reasoning?"}
+          placeholder="I thought … because …"
+          submitLabel={busy ? "Checking…" : "Check my reasoning"}
+          onSubmit={(text) => explain(text)}
+          onGuess={() => {
+            setGuessed(true);
+            adaptive.recordGuess();
+          }}
+        />
+      )}
+      {guessed && <p className="mt-3 text-sm text-slate-700">Marked as a guess — it won&apos;t count toward mastery.</p>}
+      <DiagnosisCard state={diag} adaptive={adaptive} onRethink={(text, label) => explain(text, label)} />
     </fieldset>
   );
 }
@@ -692,7 +883,7 @@ function AgentPanel({ id, pack, adaptive }: { id: AgentId; pack: StudyPack; adap
     return (
       <div role="alert" className="flex gap-3 rounded-2xl bg-rose-50 p-4 text-rose-900">
         <AlertCircle className="h-5 w-5 shrink-0" />
-        <p>This agent could not finish — {result.error} Generate again to retry.</p>
+        <p>This agent could not finish — {result.error.replace(/\.$/, "")}. Generate again to retry.</p>
       </div>
     );
   }
@@ -749,6 +940,14 @@ function ProgressPanel({ progress, onReset }: { progress: Progress; onReset: () 
   const improved = progress.misconceptions.filter((m) => m.resolved);
   const total = progress.misconceptions.length;
   const empty = progress.quizAttempts === 0 && total === 0;
+  const byTopic = new Map<string, { topic: string; total: number; cleared: number }>();
+  for (const m of progress.misconceptions) {
+    const row = byTopic.get(m.topic) ?? { topic: m.topic, total: 0, cleared: 0 };
+    row.total += 1;
+    if (m.resolved) row.cleared += 1;
+    byTopic.set(m.topic, row);
+  }
+  const topics = [...byTopic.values()].sort((a, b) => b.total - a.total);
 
   return (
     <section aria-labelledby="progress-title" className={`${GLASS} overflow-hidden rounded-3xl shadow-2xl`}>
@@ -780,16 +979,44 @@ function ProgressPanel({ progress, onReset }: { progress: Progress; onReset: () 
             detail={`${progress.quizCorrect}/${progress.quizAttempts} correct`}
           />
           <Bar
+            label="Rethinks solved (Socratic)"
+            value={pct(progress.rethinksSolved, progress.rethinks)}
+            detail={`${progress.rethinksSolved}/${progress.rethinks} tries`}
+          />
+          <Bar
             label="Mastery after follow-up"
             value={pct(improved.length, total)}
             detail={`${improved.length}/${total} misconceptions cleared`}
           />
         </div>
 
+        {progress.guesses > 0 && (
+          <p className="mt-3 text-xs text-slate-700">
+            {progress.guesses} quiz answer{progress.guesses === 1 ? "" : "s"} flagged as guesses — worth revisiting.
+          </p>
+        )}
+
+        {topics.length > 0 && (
+          <div className="mt-6 rounded-2xl border border-black/10 bg-white p-4 shadow-lg">
+            <h3 className="text-sm font-bold">By topic</h3>
+            <ul className="mt-3 space-y-3">
+              {topics.map((t) => (
+                <li key={t.topic}>
+                  <Bar
+                    label={t.topic || "General"}
+                    value={pct(t.cleared, t.total)}
+                    detail={`${t.cleared}/${t.total} cleared`}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {empty ? (
           <p className="mt-6 rounded-2xl bg-violet-50 p-4 text-sm text-violet-950">
             Nothing tracked yet — get a quiz question wrong (or explain your reasoning in the Socratic
-            Tutor tab) and the council will start mapping what to work on. Saved in this browser only.
+            Tutor) and the council will start mapping what to work on. Saved in this browser only.
           </p>
         ) : (
           <div className="mt-6 grid gap-4 md:grid-cols-2">
@@ -911,6 +1138,17 @@ function HistoryDrawer({
   );
 }
 
+function SectionLabel({ id }: { id: AgentId }) {
+  const agent = AGENTS.find((a) => a.id === id);
+  if (!agent) return null;
+  const Icon = agent.icon;
+  return (
+    <h3 className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-slate-700">
+      <Icon className="h-4 w-4" /> {agent.label}
+    </h3>
+  );
+}
+
 function Bullets({ items }: { items: string[] }) {
   return (
     <ul className="mt-4 space-y-2">
@@ -960,12 +1198,12 @@ const FEATURES = [
 const BENTO_AGENTS = [
   { icon: BookOpen, name: "Summarizer", model: "gemma-4-31b-it", text: "Extracts the key concepts into a 5-bullet study summary.", color: "border-l-violet-600" },
   { icon: MessageCircleQuestion, name: "Socratic Tutor", model: "nemotron-3-ultra", text: "Three step-by-step questions — hints stay hidden until you ask.", color: "border-l-fuchsia-500" },
-  { icon: ListChecks, name: "Quiz Master", model: "muse-ember-1.1", text: "Three multiple-choice questions with explanations.", color: "border-l-cyan-400" },
+  { icon: ListChecks, name: "Quiz Master", model: "gemma-4-26b-a4b", text: "Three multiple-choice questions with explanations.", color: "border-l-cyan-400" },
   { icon: Lightbulb, name: "Analogy", model: "openrouter/free", text: "The hardest concept, explained with a pop-culture analogy.", color: "border-l-amber-400" },
 ];
 
 const TERMINAL_LINES = [
-  { c: "text-slate-400", t: "$ study-council --topic \"Bernoulli's principle\"" },
+  { c: "text-slate-400", t: "$ TraceLearn --topic \"Bernoulli's principle\"" },
   { c: "text-cyan-300", t: "[council] dispatching 4 agents in parallel…" },
   { c: "text-violet-300", t: "[summarizer] ✓ 5 key concepts extracted" },
   { c: "text-fuchsia-300", t: "[tutor]      ✓ 3 Socratic questions ready" },
@@ -974,35 +1212,52 @@ const TERMINAL_LINES = [
   { c: "text-white", t: "[council] study pack ready ✨" },
 ];
 
-const TIERS = [
-  {
-    name: "Free",
-    price: "$0",
-    note: "What you get today",
-    features: ["Full 4-agent study pack", "Interactive quiz", "No account needed"],
-    cta: "Try it free",
-    live: true,
-    highlight: false,
-  },
-  {
-    name: "Student Pro",
-    price: "$6",
-    note: "per month — concept",
-    features: ["Save and revisit study packs", "Longer notes and more packs", "Priority models"],
-    cta: "Coming soon",
-    live: false,
-    highlight: true,
-  },
-  {
-    name: "Council Team",
-    price: "$19",
-    note: "per month — concept",
-    features: ["Shared study packs for a class", "Teacher dashboard", "Custom agent prompts"],
-    cta: "Coming soon",
-    live: false,
-    highlight: false,
-  },
+
+type ViewId = "home" | "study" | "quiz" | "tutor" | "progress" | "how";
+
+const VIEWS: { id: ViewId; label: string; icon: typeof BookOpen }[] = [
+  { id: "home", label: "Home", icon: HomeIcon },
+  { id: "study", label: "Study", icon: BookOpen },
+  { id: "quiz", label: "Quizzes", icon: ListChecks },
+  { id: "tutor", label: "Tutor", icon: MessageCircleQuestion },
+  { id: "progress", label: "Progress", icon: TrendingUp },
+  { id: "how", label: "How it works", icon: Lightbulb },
 ];
+const VIEW_IDS = VIEWS.map((v) => v.id);
+
+function viewFromHash(hash: string): ViewId | null {
+  const id = hash.replace(/^#/, "");
+  return VIEW_IDS.find((v) => v === id) ?? null;
+}
+
+function ViewHeading({ id, title, sub }: { id: ViewId; title: string; sub: string }) {
+  return (
+    <div className="mb-5">
+      <h2 id={`view-${id}-title`} tabIndex={-1} className="text-2xl font-bold tracking-tight outline-none">
+        {title}
+      </h2>
+      <p className="mt-1 text-sm text-slate-700">{sub}</p>
+    </div>
+  );
+}
+
+function NeedPack({ what, onGo }: { what: string; onGo: () => void }) {
+  return (
+    <div className={`${GLASS} rounded-3xl p-8 text-center shadow-2xl`}>
+      <p className="text-lg font-bold">No study pack yet</p>
+      <p className="mx-auto mt-1 max-w-md text-sm text-slate-700">
+        Generate a study pack from your notes first — then {what} will appear here.
+      </p>
+      <button
+        type="button"
+        onClick={onGo}
+        className={`group mx-auto mt-5 flex items-center gap-2 rounded-2xl bg-black px-5 py-3 font-semibold text-white shadow-xl transition hover:-translate-y-0.5 hover:bg-violet-900 ${FOCUS}`}
+      >
+        Go to Study <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+      </button>
+    </div>
+  );
+}
 
 export default function Home() {
   const [material, setMaterial] = useState("");
@@ -1013,7 +1268,9 @@ export default function Home() {
   const [packId, setPackId] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<AgentId>("summary");
+  const [view, setView] = useState<ViewId>("home");
+  // 1 = the new view sits to the right of the old one, -1 = left. Drives the slide direction.
+  const [dir, setDir] = useState<1 | -1>(1);
   const [progress, setProgress] = useState<Progress>(EMPTY_PROGRESS);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [hydrated, setHydrated] = useState(false);
@@ -1025,10 +1282,41 @@ export default function Home() {
 
   // localStorage only exists in the browser, so load it after the first render.
   useEffect(() => {
-    setProgress(loadProgress());
-    setSessions(loadSessions());
-    setHydrated(true);
+    const id = window.setTimeout(() => {
+      setProgress(loadProgress());
+      setSessions(loadSessions());
+      const fromHash = viewFromHash(window.location.hash);
+      if (fromHash) setView(fromHash);
+      setHydrated(true);
+    }, 0);
+    // Browser Back/Forward move between views, because every view change adds a history entry.
+    const onPop = () => {
+      const next = viewFromHash(window.location.hash) ?? "home";
+      setView((prev) => {
+        setDir(VIEW_IDS.indexOf(next) >= VIEW_IDS.indexOf(prev) ? 1 : -1);
+        return next;
+      });
+    };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.clearTimeout(id);
+      window.removeEventListener("popstate", onPop);
+    };
   }, []);
+
+  useEffect(() => {
+    document.title = `${VIEWS.find((v) => v.id === view)?.label ?? "Study"} · TraceLearn`;
+  }, [view]);
+
+  function goTo(next: ViewId) {
+    if (next === view) return;
+    setDir(VIEW_IDS.indexOf(next) > VIEW_IDS.indexOf(view) ? 1 : -1);
+    setView(next);
+    window.history.pushState(null, "", `#${next}`);
+    window.scrollTo({ top: 0 });
+    // Move keyboard and screen-reader focus to the new view's heading.
+    window.requestAnimationFrame(() => document.getElementById(`view-${next}-title`)?.focus());
+  }
 
   useEffect(() => {
     if (hydrated) writeStorage(PROGRESS_KEY, progress);
@@ -1072,7 +1360,6 @@ export default function Home() {
       setPackContext(requestContext);
       setTopic(title);
       setPackId((n) => n + 1);
-      setTab("summary");
       setSessions((prev) =>
         [{ id: makeId(), createdAt: Date.now(), material: text, topic: title, pack: data }, ...prev].slice(
           0,
@@ -1100,7 +1387,6 @@ export default function Home() {
     setTopic(session.topic);
     setPack(session.pack);
     setPackId((n) => n + 1);
-    setTab("summary");
   }
 
   /* ---- adaptive loop ---- */
@@ -1131,6 +1417,10 @@ export default function Home() {
     }));
   }
 
+  function recordGuess() {
+    setProgress((p) => ({ ...p, guesses: p.guesses + 1 }));
+  }
+
   function applyDiagnosis(d: Diagnosis, input: DiagnoseInput) {
     // Resubmitting the exact same answer must not count twice.
     const dedupe = `${input.question}||${input.studentAnswer}`;
@@ -1139,9 +1429,26 @@ export default function Home() {
 
     const label = d.misconceptionLabel;
     const now = Date.now();
+    const isRethink = input.rethinkOf !== undefined;
 
     setProgress((p) => {
       const level = shiftLevel(p.level, d.nextDifficulty);
+      const rethinks = isRethink ? p.rethinks + 1 : p.rethinks;
+
+      // A Socratic retry that now reads as correct is a second, independent sign the student got past it.
+      if (isRethink && d.diagnosisStatus === "correct") {
+        const id = input.rethinkOf ? makeKey(topic, input.rethinkOf) : null;
+        return {
+          ...p,
+          level,
+          rethinks,
+          rethinksSolved: p.rethinksSolved + 1,
+          streakMisses: 0,
+          misconceptions: id
+            ? p.misconceptions.map((m) => (m.key === id ? { ...m, resolved: true, lastSeen: now } : m))
+            : p.misconceptions,
+        };
+      }
 
       if (d.diagnosisStatus === "misconception_detected" && label) {
         const id = makeKey(topic, label);
@@ -1153,10 +1460,10 @@ export default function Home() {
           : [...p.misconceptions, { key: id, label, topic, count: 1, resolved: false, lastSeen: now }].slice(
               -MAX_MISCONCEPTIONS,
             );
-        return { ...p, level, misconceptions, streakMisses: input.countMiss ? p.streakMisses + 1 : p.streakMisses };
+        return { ...p, level, rethinks, misconceptions, streakMisses: input.countMiss ? p.streakMisses + 1 : p.streakMisses };
       }
-      if (d.diagnosisStatus === "correct") return { ...p, level, streakMisses: 0 };
-      return { ...p, level };
+      if (d.diagnosisStatus === "correct") return { ...p, level, rethinks, streakMisses: 0 };
+      return { ...p, level, rethinks };
     });
   }
 
@@ -1173,6 +1480,7 @@ export default function Home() {
         difficulty: progress.level,
         source: input.source,
         recentMisses: progress.streakMisses,
+        confidence: input.confidence,
         context: packContext,
       }),
     });
@@ -1189,7 +1497,7 @@ export default function Home() {
     return data;
   }
 
-  const adaptive: Adaptive = { topic, diagnose, recordQuiz, recordFollowUp };
+  const adaptive: Adaptive = { topic, diagnose, recordQuiz, recordFollowUp, recordGuess };
 
   function resetProgress() {
     seen.current.clear();
@@ -1214,30 +1522,124 @@ export default function Home() {
           aria-label="Main"
           className={`${GLASS} flex items-center justify-between rounded-2xl px-4 py-2.5 shadow-xl`}
         >
-          <a href="#top" className={`flex items-center gap-2 font-bold ${FOCUS}`}>
+          <button
+            type="button"
+            onClick={() => goTo("home")}
+            className={`flex shrink-0 items-center gap-2 font-bold ${FOCUS}`}
+          >
             <span className="rounded-lg bg-black p-1.5 text-white">
               <GraduationCap className="h-4 w-4" />
             </span>
-            Study Council
-          </a>
-          <div className="hidden items-center gap-6 text-sm font-medium text-slate-700 sm:flex">
-            <a href="#features" className={`hover:text-violet-700 ${FOCUS}`}>Features</a>
-            <a href="#council" className={`hover:text-violet-700 ${FOCUS}`}>The council</a>
-            <a href="#progress" className={`hover:text-violet-700 ${FOCUS}`}>Progress</a>
-            <a href="#pricing" className={`hover:text-violet-700 ${FOCUS}`}>Pricing</a>
+            <span className="hidden sm:inline">TraceLearn</span>
+          </button>
+          <div className="-mr-1 flex min-w-0 items-center gap-1 overflow-x-auto">
+            {VIEWS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                aria-current={view === id ? "page" : undefined}
+                onClick={() => goTo(id)}
+                className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold transition ${FOCUS} ${
+                  view === id ? "bg-black text-white shadow-lg" : "text-slate-700 hover:bg-black/5"
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                <span className={view === id ? "" : "hidden md:inline"}>{label}</span>
+                {id === "progress" && progress.misconceptions.some((m) => !m.resolved) && (
+                  <span aria-label="open misconceptions" className="h-2 w-2 rounded-full bg-rose-500" />
+                )}
+              </button>
+            ))}
           </div>
-          <a
-            href="#generator"
-            className={`group flex items-center gap-1.5 rounded-xl bg-black px-4 py-2 text-sm font-semibold text-white shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl ${FOCUS}`}
-          >
-            Start <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-          </a>
         </nav>
       </header>
 
-      <main id="top" className="mx-auto max-w-5xl px-4 pb-10">
+      <main id="top" className="mx-auto max-w-5xl overflow-x-clip px-4 pb-10" style={{ "--dir": dir } as CSSProperties}>
+        {/* HOME LOBBY: the main hub for the student's learning workspace. */}
+        <div hidden={view !== "home"} className="view-enter pt-8">
+          <section className="relative overflow-hidden rounded-[2rem] border border-violet-200/70 bg-gradient-to-br from-slate-950 via-violet-950 to-fuchsia-900 p-7 text-white shadow-2xl sm:p-10">
+            <div aria-hidden className="pointer-events-none absolute -right-12 -top-16 h-64 w-64 rounded-full bg-fuchsia-400/20 blur-3xl" />
+            <div aria-hidden className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-cyan-300/20 blur-3xl" />
+            <div className="relative z-10 max-w-2xl">
+              <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-violet-100">
+                <Sparkles className="h-3.5 w-3.5" /> YOUR IB LEARNING SPACE
+              </span>
+              <h1 className="mt-5 text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
+                Welcome to <span className="bg-gradient-to-r from-violet-200 via-fuchsia-200 to-cyan-200 bg-clip-text text-transparent">TraceLearn.</span>
+              </h1>
+              <p className="mt-4 max-w-xl text-base leading-relaxed text-violet-100 sm:text-lg">
+                Understand what you know, uncover what you don't, and make your next study session count — without making your whole life about studying.
+              </p>
+              <div className="mt-7 flex flex-wrap gap-3">
+                <button type="button" onClick={() => goTo("study")} className={`inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-bold text-slate-950 shadow-lg transition hover:-translate-y-0.5 hover:bg-violet-100 ${FOCUS}`}>
+                  Start studying <ArrowRight className="h-4 w-4" />
+                </button>
+                <button type="button" onClick={() => goTo("progress")} className={`inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3 font-semibold text-white transition hover:bg-white/20 ${FOCUS}`}>
+                  View my progress <TrendingUp className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section className="mt-6 grid gap-4 sm:grid-cols-3">
+            <article className={`${GLASS} rounded-2xl p-5 shadow-lg`}>
+              <div className="flex items-center justify-between"><span className="text-sm font-semibold text-slate-600">Quiz accuracy</span><Target className="h-5 w-5 text-violet-700" /></div>
+              <p className="mt-3 text-3xl font-bold tabular-nums">{pct(progress.quizCorrect, progress.quizAttempts) === null ? "—" : `${pct(progress.quizCorrect, progress.quizAttempts)}%`}</p>
+              <p className="mt-1 text-xs text-slate-600">{progress.quizAttempts} quiz answers recorded</p>
+            </article>
+            <article className={`${GLASS} rounded-2xl p-5 shadow-lg`}>
+              <div className="flex items-center justify-between"><span className="text-sm font-semibold text-slate-600">Open learning gaps</span><Lightbulb className="h-5 w-5 text-fuchsia-600" /></div>
+              <p className="mt-3 text-3xl font-bold tabular-nums">{progress.misconceptions.filter((item) => !item.resolved).length}</p>
+              <p className="mt-1 text-xs text-slate-600">Misconceptions still to revisit</p>
+            </article>
+            <article className={`${GLASS} rounded-2xl p-5 shadow-lg`}>
+              <div className="flex items-center justify-between"><span className="text-sm font-semibold text-slate-600">Study packs</span><BookOpen className="h-5 w-5 text-cyan-600" /></div>
+              <p className="mt-3 text-3xl font-bold tabular-nums">{sessions.length}</p>
+              <p className="mt-1 text-xs text-slate-600">Saved in this browser</p>
+            </article>
+          </section>
+
+          <section className="mt-9">
+            <div className="mb-4 flex items-end justify-between gap-3">
+              <div><p className="text-xs font-bold uppercase tracking-wider text-violet-700">Your workspace</p><h2 className="mt-1 text-2xl font-bold tracking-tight">Where would you like to go?</h2></div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                { id: "study" as const, icon: BookOpen, title: "Study Pack", desc: "Turn notes or a topic into a personalized study pack.", color: "text-violet-700", bg: "bg-violet-100" },
+                { id: "quiz" as const, icon: ListChecks, title: "Quiz Master", desc: "Test your understanding and explain your answers.", color: "text-cyan-700", bg: "bg-cyan-100" },
+                { id: "tutor" as const, icon: MessageCircleQuestion, title: "Socratic Tutor", desc: "Work through difficult ideas with guided questions.", color: "text-fuchsia-700", bg: "bg-fuchsia-100" },
+                { id: "progress" as const, icon: TrendingUp, title: "Learning Progress", desc: "Review quiz results and misconceptions to revisit.", color: "text-emerald-700", bg: "bg-emerald-100" },
+              ].map((item) => {
+                const Icon = item.icon;
+                return <button key={item.id} type="button" onClick={() => goTo(item.id)} className={`group rounded-2xl border border-black/10 bg-white/80 p-5 text-left shadow-lg transition hover:-translate-y-1 hover:shadow-xl ${FOCUS}`}>
+                  <span className={`inline-flex rounded-xl p-3 ${item.bg} ${item.color}`}><Icon className="h-5 w-5" /></span>
+                  <h3 className="mt-4 font-bold">{item.title}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-slate-600">{item.desc}</p>
+                  <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-violet-800">Open <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></span>
+                </button>;
+              })}
+            </div>
+          </section>
+
+          <section className="mt-9 grid gap-5 lg:grid-cols-[1.2fr_0.8fr]">
+            <div className={`${GLASS} rounded-2xl p-5 shadow-lg`}>
+              <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-violet-700">Pick up where you left off</p><h2 className="mt-1 text-xl font-bold">Recent study packs</h2></div><button type="button" onClick={() => goTo("study")} className={`text-sm font-bold text-violet-800 hover:text-fuchsia-700 ${FOCUS}`}>New pack →</button></div>
+              {sessions.length ? <div className="mt-4 space-y-2">{sessions.slice(0, 4).map((session) => <button key={session.id} type="button" onClick={() => { openSession(session); goTo("study"); }} className={`flex w-full items-center justify-between gap-3 rounded-xl border border-black/5 bg-white/70 p-3 text-left transition hover:border-violet-300 hover:bg-violet-50 ${FOCUS}`}><span className="min-w-0"><span className="block truncate text-sm font-semibold">{session.topic}</span><span className="mt-0.5 block text-xs text-slate-500">{new Date(session.createdAt).toLocaleDateString()}</span></span><ArrowRight className="h-4 w-4 shrink-0 text-violet-700" /></button>)}</div> : <div className="mt-4 rounded-xl border border-dashed border-violet-200 bg-violet-50/70 p-5"><p className="font-semibold">Your study space is ready.</p><p className="mt-1 text-sm text-slate-600">Generate your first StudyPack and it will appear here for quick access.</p><button type="button" onClick={() => goTo("study")} className={`mt-3 inline-flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white ${FOCUS}`}>Create a study pack <ArrowRight className="h-4 w-4" /></button></div>}
+            </div>
+            <div className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-cyan-50 p-5 shadow-lg">
+              <span className="inline-flex rounded-xl bg-white p-2 text-emerald-700 shadow-sm"><Heart className="h-5 w-5" /></span>
+              <p className="mt-4 text-xs font-bold uppercase tracking-wider text-emerald-800">A gentle reminder</p>
+              <h2 className="mt-1 text-xl font-bold text-slate-900">Progress isn't measured by hours alone.</h2>
+              <p className="mt-2 text-sm leading-relaxed text-slate-700">A focused session, a corrected misconception, or taking a needed break can all be meaningful steps. Make a plan that works with your day, not against it.</p>
+              <button type="button" onClick={() => goTo("how")} className={`mt-4 inline-flex items-center gap-2 text-sm font-bold text-emerald-900 hover:text-emerald-700 ${FOCUS}`}>Explore how TraceLearn works <ArrowRight className="h-4 w-4" /></button>
+            </div>
+          </section>
+        </div>
+
+        {/* STUDY view: hero + generator + summary and analogy. */}
+        <div hidden={view !== "study"} className="view-enter">
         {/* Hero */}
-        <section className="pb-12 pt-16 text-center sm:pt-24">
+        <section className="pb-10 pt-12 text-center sm:pt-16">
           <span className="inline-flex items-center gap-2 rounded-full bg-fuchsia-100 px-4 py-1.5 text-sm font-semibold text-fuchsia-900 shadow-lg">
             <Sparkles className="h-4 w-4" /> 🏆 Built for Ryze Hacks 2026 — AI in Education
           </span>
@@ -1259,12 +1661,13 @@ export default function Home() {
               Build my study pack
               <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
             </a>
-            <a
-              href="#council"
+            <button
+              type="button"
+              onClick={() => goTo("how")}
               className={`rounded-2xl border border-black/10 bg-white px-6 py-3 font-semibold shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl ${FOCUS}`}
             >
               Meet the council
-            </a>
+            </button>
           </div>
           <div className="mt-6 flex flex-wrap justify-center gap-2 text-xs font-semibold">
             <span className="rounded-full bg-violet-100 px-3 py-1 text-violet-900">4 agents</span>
@@ -1347,50 +1750,74 @@ export default function Home() {
 
           {pack && (
             <div id="results" className="mt-8 scroll-mt-24">
-              <p className="mb-3 rounded-2xl bg-violet-50 p-3 text-sm text-violet-950">
-                💡 Try the loop: get a Quiz Master question wrong — or explain your thinking in the Socratic
-                Tutor tab — and the council will diagnose the misconception and give you a follow-up.
-              </p>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {AGENTS.map(({ id, label, icon: Icon }) => (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-violet-50 p-3 text-sm text-violet-950">
+                <p>💡 Pack ready. Practise it in its own space:</p>
+                <div className="flex gap-2">
                   <button
-                    key={id}
                     type="button"
-                    aria-pressed={tab === id}
-                    onClick={() => setTab(id)}
-                    className={`flex items-center justify-center gap-2 rounded-2xl px-3 py-3 text-sm font-semibold transition duration-200 hover:-translate-y-0.5 ${FOCUS} ${
-                      tab === id
-                        ? "bg-black text-white shadow-xl"
-                        : `${GLASS} text-slate-800 shadow-lg hover:shadow-xl`
-                    }`}
+                    onClick={() => goTo("quiz")}
+                    className={`flex items-center gap-1.5 rounded-xl bg-black px-3 py-1.5 font-semibold text-white ${FOCUS}`}
                   >
-                    <Icon className="h-4 w-4" />
-                    {label}
-                    {!pack[id].ok && <AlertCircle aria-label="Failed" className="h-4 w-4 text-rose-400" />}
+                    <ListChecks className="h-4 w-4" /> Quizzes
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    onClick={() => goTo("tutor")}
+                    className={`flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 font-semibold shadow ${FOCUS}`}
+                  >
+                    <MessageCircleQuestion className="h-4 w-4" /> Tutor
+                  </button>
+                </div>
               </div>
-
-              {/* All panels stay mounted so quiz and tutor answers survive tab switches. */}
-              {AGENTS.map(({ id }) => (
+              {(["summary", "analogy"] as const).map((id) => (
                 <div
                   key={`${packId}-${id}`}
-                  hidden={tab !== id}
                   className={`${GLASS} mt-3 rounded-3xl border-l-4 p-6 shadow-2xl ${STRIPE[id]}`}
                 >
+                  <SectionLabel id={id} />
                   <AgentPanel id={id} pack={pack} adaptive={adaptive} />
                 </div>
               ))}
             </div>
           )}
-
-          <div id="progress" className="mt-10 scroll-mt-24">
-            <ProgressPanel progress={progress} onReset={resetProgress} />
-          </div>
         </section>
+        </div>
 
+        {/* QUIZ view. Kept mounted (hidden, not removed) so answers survive switching views. */}
+        <div hidden={view !== "quiz"} className="view-enter pt-10">
+          <ViewHeading id="quiz" title="Quizzes" sub="Pick an answer, then explain why. Wrong or shaky reasoning gets a Socratic question and a follow-up." />
+          {pack ? (
+            <div key={`quiz-${packId}`} className={`${GLASS} rounded-3xl border-l-4 p-6 shadow-2xl ${STRIPE.quiz}`}>
+              <AgentPanel id="quiz" pack={pack} adaptive={adaptive} />
+            </div>
+          ) : (
+            <NeedPack what="your quiz" onGo={() => goTo("study")} />
+          )}
+        </div>
+
+        {/* TUTOR view */}
+        <div hidden={view !== "tutor"} className="view-enter pt-10">
+          <ViewHeading id="tutor" title="Socratic Tutor" sub="Explain your thinking in your own words. The council diagnoses the reasoning, not just the answer." />
+          {pack ? (
+            <div key={`tutor-${packId}`} className={`${GLASS} rounded-3xl border-l-4 p-6 shadow-2xl ${STRIPE.tutor}`}>
+              <AgentPanel id="tutor" pack={pack} adaptive={adaptive} />
+            </div>
+          ) : (
+            <NeedPack what="your tutor questions" onGo={() => goTo("study")} />
+          )}
+        </div>
+
+        {/* PROGRESS view */}
+        <div hidden={view !== "progress"} className="view-enter pt-10">
+          <ViewHeading id="progress" title="Your progress" sub="What the council has noticed about your thinking, saved in this browser only." />
+          <ProgressPanel progress={progress} onReset={resetProgress} />
+        </div>
+
+        {/* HOW IT WORKS view */}
+        <div hidden={view !== "how"} className="view-enter pt-10">
+          <ViewHeading id="how" title="How it works" sub="Four specialists build the pack. One diagnosis loop checks how you think." />
         {/* Features */}
-        <section id="features" className="scroll-mt-24 pt-28">
+        <section className="pt-6">
           <SectionTitle
             badge="Why it works"
             title="Three ways to actually learn it"
@@ -1411,7 +1838,7 @@ export default function Home() {
         </section>
 
         {/* Bento */}
-        <section id="council" className="scroll-mt-24 pt-28">
+        <section className="pt-20">
           <SectionTitle
             badge="The council"
             title="Four specialists. One study pack."
@@ -1461,65 +1888,13 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Pricing */}
-        <section id="pricing" className="scroll-mt-24 pt-28">
-          <SectionTitle
-            badge="Pricing"
-            title="Free today — fancier tomorrow"
-            sub="Concept tiers for illustration. Study Council is free during the hackathon and there's no checkout."
-          />
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-            {TIERS.map((tier) => (
-              <article
-                key={tier.name}
-                className={`relative rounded-3xl p-6 transition duration-200 hover:-translate-y-0.5 ${
-                  tier.highlight
-                    ? "bg-black text-white shadow-2xl"
-                    : "border border-black/10 bg-white shadow-lg hover:shadow-2xl"
-                }`}
-              >
-                {tier.highlight && (
-                  <span className="absolute -top-3 left-6 rounded-full bg-gradient-to-r from-fuchsia-500 to-amber-300 px-3 py-1 text-xs font-bold text-black">
-                    ✨ Most popular (concept)
-                  </span>
-                )}
-                <h3 className="text-lg font-bold">{tier.name}</h3>
-                <p className="mt-3 text-4xl font-bold tracking-tight">{tier.price}</p>
-                <p className={`text-sm ${tier.highlight ? "text-slate-300" : "text-slate-600"}`}>{tier.note}</p>
-                <ul className="mt-5 space-y-2">
-                  {tier.features.map((feature) => (
-                    <li key={feature} className="flex gap-2 text-sm">
-                      <Check className={`mt-0.5 h-4 w-4 shrink-0 ${tier.highlight ? "text-emerald-300" : "text-emerald-600"}`} />
-                      {feature}
-                    </li>
-                  ))}
-                </ul>
-                {tier.live ? (
-                  <a
-                    href="#generator"
-                    className={`group mt-6 flex items-center justify-center gap-2 rounded-2xl bg-black py-3 font-semibold text-white shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl ${FOCUS}`}
-                  >
-                    {tier.cta} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                  </a>
-                ) : (
-                  <button
-                    type="button"
-                    disabled
-                    className="mt-6 w-full cursor-not-allowed rounded-2xl bg-slate-200 py-3 font-semibold text-slate-600"
-                  >
-                    {tier.cta}
-                  </button>
-                )}
-              </article>
-            ))}
-          </div>
-        </section>
+        </div>
       </main>
 
       <footer className="mt-10 border-t border-black/10 bg-white/70 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 px-4 py-8 text-sm text-slate-700 sm:flex-row">
           <p className="flex items-center gap-2 font-semibold text-black">
-            <GraduationCap className="h-4 w-4" /> Study Council
+            <GraduationCap className="h-4 w-4" /> TraceLearn
             <span className="font-normal text-slate-600">— a Ryze Hacks 2026 project 💜</span>
           </p>
           <div className="flex gap-5">
@@ -1528,7 +1903,7 @@ export default function Home() {
           </div>
         </div>
         <p className="pb-6 text-center text-xs text-slate-600">
-          Notes you paste are sent to third-party AI models via OpenRouter. AI can make mistakes.
+          Notes you paste are sent to third-party AI models via OpenRouter. AI can make mistakes. Not affiliated with or endorsed by the International Baccalaureate.
         </p>
       </footer>
     </div>

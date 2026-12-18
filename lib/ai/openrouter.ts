@@ -5,6 +5,21 @@ import { MODELS, OPENROUTER_URL, TIMEOUTS_MS, type AgentName } from "./models";
 
 export class AuthError extends Error {}
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Serialize calls slightly so free endpoints aren't hit all at the exact same moment.
+let queue: Promise<unknown> = Promise.resolve();
+
+function enqueue<T>(fn: () => Promise<T>, gapMs = 900): Promise<T> {
+  const run = queue.then(async () => {
+    const result = await fn();
+    await sleep(gapMs);
+    return result;
+  });
+  queue = run.catch(() => {});
+  return run;
+}
+
 async function callModel(
   apiKey: string,
   model: string,
@@ -18,7 +33,7 @@ async function callModel(
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
-      "X-Title": "Study Council",
+      "X-Title": "TraceLearn",
     },
     body: JSON.stringify({
       model,
@@ -26,10 +41,8 @@ async function callModel(
         { role: "system", content: system },
         { role: "user", content: user },
       ],
-      temperature,
-      // Generous, because reasoning tokens count against this limit.
-      max_tokens: 4000,
-      reasoning: { effort: "low", exclude: true },
+temperature,
+      max_tokens: 8000,
     }),
     signal: AbortSignal.timeout(timeoutMs),
   });
@@ -40,7 +53,6 @@ async function callModel(
 
   const body = await response.json().catch(() => null);
 
-  // OpenRouter can report an upstream failure inside a 200 response.
   if (!response.ok || body?.error) {
     const status = body?.error?.code ?? response.status;
     if (status === 429) {
@@ -49,14 +61,24 @@ async function callModel(
     throw new Error(body?.error?.message ?? `OpenRouter error ${status}`);
   }
 
-  const content = body?.choices?.[0]?.message?.content;
-  if (typeof content !== "string" || !content.trim()) {
-    throw new Error("Model returned an empty reply");
+  const msg = body?.choices?.[0]?.message;
+  const content =
+    typeof msg?.content === "string" && msg.content.trim()
+      ? msg.content
+      : typeof msg?.reasoning_content === "string" && msg.reasoning_content.trim()
+        ? msg.reasoning_content
+        : typeof msg?.reasoning === "string" && msg.reasoning.trim()
+          ? msg.reasoning
+          : "";
+
+  if (!content.trim()) {
+    throw new Error("Model returned an empty reply.");
   }
+
   return { content, model: body.model ?? model };
 }
 
-/** Never rejects, so one failed agent cannot sink the others. Tries the backup model if the first fails. */
+/** Never rejects, so one failed agent cannot sink the others. */
 export async function runAgent<T>(
   name: AgentName,
   apiKey: string,
@@ -65,23 +87,28 @@ export async function runAgent<T>(
   parse: (raw: string) => T,
   temperature = 0.4,
 ): Promise<AgentResult<T>> {
-  let lastError = "Unknown error";
+  return enqueue(async () => {
+    let lastError = "Unknown error";
 
-  for (const [attempt, model] of MODELS[name].entries()) {
-    try {
-      const reply = await callModel(apiKey, model, system, user, TIMEOUTS_MS[attempt], temperature);
-      return { ok: true, data: parse(reply.content), model: reply.model };
-    } catch (error) {
-      lastError =
-        error instanceof Error && error.name === "TimeoutError"
-          ? "The model took too long to reply."
-          : error instanceof Error
-            ? error.message
-            : String(error);
-      console.error(`[${name}] ${model}: ${lastError}`);
-      if (error instanceof AuthError) break;
+    for (const [attempt, model] of MODELS[name].entries()) {
+      try {
+        const reply = await callModel(apiKey, model, system, user, TIMEOUTS_MS[attempt], temperature);
+        return { ok: true, data: parse(reply.content), model: reply.model };
+      } catch (error) {
+        lastError =
+          error instanceof Error && error.name === "TimeoutError"
+            ? "The model took too long to reply."
+            : error instanceof Error
+              ? error.message
+              : String(error);
+        console.error(`[${name}] ${model} (try ${attempt + 1}): ${lastError}`);
+        if (error instanceof AuthError) return { ok: false, error: lastError };
+        if (lastError.includes("Free rate limit reached")) {
+          await sleep(1500);
+        }
+      }
     }
-  }
 
-  return { ok: false, error: lastError };
+    return { ok: false, error: lastError };
+  });
 }
