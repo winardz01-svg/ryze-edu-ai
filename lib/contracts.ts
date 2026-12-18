@@ -90,12 +90,21 @@ export const NextDifficultySchema = z.enum(["easier", "same", "harder"]);
 export const DiagnosisStatusSchema = z.enum(["correct", "misconception_detected", "insufficient_evidence"]);
 /** "quiz" = the student picked one multiple-choice option. "tutor" = the student wrote their own reasoning. */
 export const AnswerSourceSchema = z.enum(["quiz", "tutor"]);
+/** How sure the student said they were. Optional context for the diagnosis. */
+export const ConfidenceSchema = z.enum(["unsure", "fairly", "sure"]);
 
 export const DiagnosisSchema = z.object({
   /** True only when the answer was shown to be correct. An answer we could not judge is false. */
   isCorrect: z.boolean(),
   diagnosisStatus: DiagnosisStatusSchema,
   misconceptionLabel: z.string().nullable(),
+  /** The student's own words (or the option they picked) that revealed the misconception. Optional so older saved data stays valid. */
+  evidence: z.string().nullable().optional(),
+  /** What the student already has right and what is off, as short phrases. Optional so older saved data stays valid. */
+  understood: z.array(z.string()).optional(),
+  misunderstood: z.array(z.string()).optional(),
+  /** One guiding question that lets the student find the flaw themselves, without being told the answer. */
+  socraticPrompt: z.string().nullable().optional(),
   reasoningExplanation: z.string().min(1),
   /** Null when there is nothing safe to target (correct fast path or insufficient evidence). */
   followUpQuestion: QuizQuestionSchema.nullable(),
@@ -124,5 +133,6 @@ export type Difficulty = z.infer<typeof DifficultySchema>;
 export type NextDifficulty = z.infer<typeof NextDifficultySchema>;
 export type DiagnosisStatus = z.infer<typeof DiagnosisStatusSchema>;
 export type AnswerSource = z.infer<typeof AnswerSourceSchema>;
+export type Confidence = z.infer<typeof ConfidenceSchema>;
 export type Diagnosis = z.infer<typeof DiagnosisSchema>;
 export type DiagnoseResponse = z.infer<typeof DiagnoseResponseSchema>;

@@ -24,3 +24,26 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Views slide in from the side they sit on. --dir is set on <main> (1 = from the right, -1 = from the left).
+   The animation restarts each time `hidden` is removed, so no JS timing is needed. */
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--dir, 1) * 40px));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.view-enter:not([hidden]) {
+  animation: view-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-enter:not([hidden]) {
+    animation: none;
+  }
+}

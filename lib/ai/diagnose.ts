@@ -1,6 +1,7 @@
 import {
   DiagnosisSchema,
   DifficultySchema,
+  type AnswerSource,
   type Diagnosis,
   type Difficulty,
   type LearningContext,
@@ -39,7 +40,7 @@ export function normalize(text: string): string {
 
 /** Strips our own delimiter tags from untrusted text so it cannot close a block early. */
 export function neutralize(text: string): string {
-  return text.replace(/<\/?(material|question|reference_answer|student_answer|answer_type|learning_context)\s*>/gi, "");
+  return text.replace(/<\/?(material|question|reference_answer|student_answer|answer_type|student_confidence|learning_context)\s*>/gi, "");
 }
 
 /**
@@ -53,11 +54,32 @@ export function isThinReasoning(answer: string): boolean {
   return answer.length < 60 && VAGUE.test(answer);
 }
 
+/** What the model's diagnosis is checked against, so a label can only rest on the student's real words. */
+export interface EvidenceCheck {
+  answer: string;
+  source: AnswerSource;
+}
+
+/**
+ * True when the quoted evidence really appears in the student's answer. Case, spacing and
+ * punctuation are ignored, so a model that adds quote marks or an ellipsis still passes, but a
+ * paraphrase or an invented quote does not. One word is too little to be evidence.
+ */
+export function evidenceInAnswer(evidence: string, answer: string): boolean {
+  const quote = normalize(evidence);
+  if (quote.split(" ").filter(Boolean).length < 2 || quote.length < 6) return false;
+  return normalize(answer).includes(quote);
+}
+
 export function insufficientEvidence(): Diagnosis {
   return {
     isCorrect: false,
     diagnosisStatus: "insufficient_evidence",
     misconceptionLabel: null,
+    evidence: null,
+    understood: [],
+    misunderstood: [],
+    socraticPrompt: null,
     reasoningExplanation:
       "I can't tell what went wrong from that alone, and I don't want to guess. Explain your first step in a sentence or two, such as what you think is happening and why, and I'll pinpoint it.",
     followUpQuestion: null,
@@ -70,6 +92,7 @@ export function exactlyCorrect(): Diagnosis {
     isCorrect: true,
     diagnosisStatus: "correct",
     misconceptionLabel: null,
+    evidence: null,
     reasoningExplanation:
       "That matches the correct answer. Nice work. Try explaining why it is right in your own words to lock it in.",
     followUpQuestion: null,
@@ -91,15 +114,20 @@ Rules:
    - For "misconception_detected": it must target that exact wrong idea, use a NEW example (not the original question), and be ${DIFFICULTY_TEXT[missTarget]}. Make one wrong option the original mistake.
    - For "correct": it must be ${DIFFICULTY_TEXT[correctTarget]}.
    - For "insufficient_evidence": use null.
-8. ${SHARED_RULES.split("\n").slice(1).join(" ")}
+8. evidence: for "misconception_detected", a short quote of at most 25 words copied EXACTLY, word for word, from the student's own answer, showing the wrong idea. When the answer type is a picked option, quote that option. Never paraphrase, and never quote the question or the material. Use null for the other statuses.
+9. If the student's chosen option matches the reference answer but the reasoning they wrote is wrong, use "misconception_detected" for the faulty reasoning, say clearly that their final answer was right, and aim the follow-up at the faulty reasoning.
+10. If a <student_confidence> tag is present, a wrong answer held with high confidence is stronger evidence of a real misconception than an unsure one, and an unsure answer may be a guess. Never mention the confidence level in your reply.
+11. understood and misunderstood: for "misconception_detected" only, up to 3 short phrases each (under 15 words): what the student already has right, and what is off. Use empty lists for the other statuses.
+12. socraticPrompt: for "misconception_detected" only, ONE guiding question (under 30 words) that helps the student notice the flaw themselves. It must not state the correct answer and must not name the misconception. Use null for the other statuses.
+13. ${SHARED_RULES.split("\n").slice(1).join(" ")}
 
 Reply with ONLY this JSON:
-{"diagnosisStatus":"...","misconceptionLabel":null,"reasoningExplanation":"...","followUpQuestion":{"question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"..."}}
+{"diagnosisStatus":"...","misconceptionLabel":null,"evidence":null,"understood":[],"misunderstood":[],"socraticPrompt":null,"reasoningExplanation":"...","followUpQuestion":{"question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"..."}}
 correctIndex is the 0-based position of the correct option. Do not refer to options by letter or number in the explanation.`;
   return base + contextGuidance("diagnose", context);
 }
 
-function buildDiagnosis(raw: string, nextDifficulty: NextDifficulty): Diagnosis {
+function buildDiagnosis(raw: string, nextDifficulty: NextDifficulty, check?: EvidenceCheck): Diagnosis {
   const json = extractJson(raw);
   if (!isRecord(json)) throw new Error("Diagnosis was not a JSON object");
 
@@ -109,12 +137,22 @@ function buildDiagnosis(raw: string, nextDifficulty: NextDifficulty): Diagnosis 
 
   const followUp = toQuizQuestion(json.followUpQuestion);
   const label = plain(asText(json.misconceptionLabel)).slice(0, 60);
+  const quoted = plain(asText(json.evidence)).slice(0, 200);
+  const phrases = (value: unknown): string[] =>
+    Array.isArray(value)
+      ? value
+          .map((item) => plain(asText(item)).slice(0, 140))
+          .filter((item) => item.length >= 3)
+          .slice(0, 3)
+      : [];
+  const socratic = plain(asText(json.socraticPrompt)).slice(0, 300);
 
   if (status === "correct") {
     return {
       isCorrect: true,
       diagnosisStatus: "correct",
       misconceptionLabel: null,
+      evidence: null,
       reasoningExplanation: explanation,
       followUpQuestion: followUp,
       nextDifficulty: "harder",
@@ -125,10 +163,25 @@ function buildDiagnosis(raw: string, nextDifficulty: NextDifficulty): Diagnosis 
     // A claimed misconception with no name is not trustworthy, so fall back to the safe answer.
     if (label.length < 3) return { ...insufficientEvidence(), reasoningExplanation: explanation };
     if (!followUp) throw new Error("Diagnosis was missing a usable follow-up question");
+
+    // The evidence must be the student's real words. A picked option is evidence by definition;
+    // typed reasoning must contain the quote. Otherwise the model is guessing, so we say so
+    // (with our own wording, not the model's claim) instead of showing an ungrounded label.
+    let evidence: string | null = quoted || null;
+    if (check) {
+      if (check.source === "quiz") evidence = check.answer.slice(0, 200);
+      else if (!evidenceInAnswer(quoted, check.answer)) return insufficientEvidence();
+    }
+
     return {
       isCorrect: false,
       diagnosisStatus: "misconception_detected",
       misconceptionLabel: label,
+      evidence,
+      understood: phrases(json.understood),
+      misunderstood: phrases(json.misunderstood),
+      // A hint shorter than a real question is noise, so it is dropped rather than shown.
+      socraticPrompt: socratic.length >= 12 ? socratic : null,
       reasoningExplanation: explanation,
       followUpQuestion: followUp,
       nextDifficulty,
@@ -142,7 +195,7 @@ function buildDiagnosis(raw: string, nextDifficulty: NextDifficulty): Diagnosis 
   throw new Error("Diagnosis status was not recognised");
 }
 
-export function parseDiagnosis(raw: string, nextDifficulty: NextDifficulty): Diagnosis {
-  return validate(DiagnosisSchema, buildDiagnosis(raw, nextDifficulty), "Diagnosis failed validation");
+export function parseDiagnosis(raw: string, nextDifficulty: NextDifficulty, check?: EvidenceCheck): Diagnosis {
+  return validate(DiagnosisSchema, buildDiagnosis(raw, nextDifficulty, check), "Diagnosis failed validation");
 }
 
