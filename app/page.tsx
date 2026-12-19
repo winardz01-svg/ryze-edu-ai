@@ -1,5 +1,10 @@
 "use client";
 
+import { CouncilStatus, startCouncil, type CouncilState } from "@/components/CouncilStatus";
+import { packToMarkdown } from "@/lib/exportMarkdown";
+
+import StudentWellbeingSystem from "@/components/StudentWellbeingSystem";
+
 import { MisconceptionReport, type DiagnosisBreakdown } from "../components/MisconceptionReport";
 import { MindMap } from "../components/MindMap";
 import { FormEvent, useEffect, useId, useRef, useState } from "react";
@@ -142,7 +147,7 @@ function SummaryView({ summary }: { summary: Summary }) {
 
 const PROGRESS_KEY = "study-council:progress:v1";
 const SESSIONS_KEY = "study-council:sessions:v1";
-const MAX_SESSIONS = 8;
+const MAX_SESSIONS = 50;
 const MAX_MISCONCEPTIONS = 30;
 
 const LEVELS: Difficulty[] = ["easy", "medium", "hard"];
@@ -876,6 +881,22 @@ function QuizView({ questions, adaptive }: { questions: QuizQuestion[]; adaptive
   );
 }
 
+function copyPackMarkdown(currentPack: StudyPack, titleText: string) {
+  const md = packToMarkdown(currentPack, titleText);
+  return navigator.clipboard.writeText(md);
+}
+
+function downloadPackMarkdown(currentPack: StudyPack, titleText: string) {
+  const md = packToMarkdown(currentPack, titleText);
+  const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${(titleText || "study-pack").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "study-pack"}.md`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 function AgentPanel({ id, pack, adaptive }: { id: AgentId; pack: StudyPack; adaptive: Adaptive }) {
   const result = pack[id];
 
@@ -1066,10 +1087,12 @@ function ProgressPanel({ progress, onReset }: { progress: Progress; onReset: () 
 function HistoryDrawer({
   sessions,
   onOpen,
+  onDelete,
   onClear,
 }: {
   sessions: Session[];
   onOpen: (session: Session) => void;
+  onDelete: (id: string) => void;
   onClear: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -1213,13 +1236,14 @@ const TERMINAL_LINES = [
 ];
 
 
-type ViewId = "home" | "study" | "quiz" | "tutor" | "progress" | "how";
+type ViewId = "home" | "study" | "quiz" | "tutor" | "wellbeing" | "progress" | "how";
 
 const VIEWS: { id: ViewId; label: string; icon: typeof BookOpen }[] = [
   { id: "home", label: "Home", icon: HomeIcon },
   { id: "study", label: "Study", icon: BookOpen },
   { id: "quiz", label: "Quizzes", icon: ListChecks },
   { id: "tutor", label: "Tutor", icon: MessageCircleQuestion },
+  { id: "wellbeing", label: "Well-being", icon: Heart },
   { id: "progress", label: "Progress", icon: TrendingUp },
   { id: "how", label: "How it works", icon: Lightbulb },
 ];
@@ -1267,6 +1291,10 @@ export default function Home() {
   const [pack, setPack] = useState<StudyPack | null>(null);
   const [packId, setPackId] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [copiedMd, setCopiedMd] = useState(false);
+  const [showTop, setShowTop] = useState(false);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
+  const [council, setCouncil] = useState<CouncilState>(startCouncil);
   const [error, setError] = useState("");
   const [view, setView] = useState<ViewId>("home");
   // 1 = the new view sits to the right of the old one, -1 = left. Drives the slide direction.
@@ -1281,6 +1309,12 @@ export default function Home() {
   const seen = useRef(new Set<string>());
 
   // localStorage only exists in the browser, so load it after the first render.
+  useEffect(() => {
+    const onScroll = () => setShowTop(window.scrollY > 360);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   useEffect(() => {
     const id = window.setTimeout(() => {
       setProgress(loadProgress());
@@ -1331,6 +1365,8 @@ export default function Home() {
     if (loading || trimmed.length < 3) return;
 
     const requestContext = toRequestContext(context);
+    const startedAt = Date.now();
+    setCouncil(startCouncil());
     setMaterial(text);
     setLoading(true);
     setError("");
@@ -1359,6 +1395,13 @@ export default function Home() {
       setPackMaterial(text);
       setPackContext(requestContext);
       setTopic(title);
+      const elapsed = Math.max(1, Date.now() - startedAt);
+      setCouncil({
+        summary: data.summary.ok ? { state: "done", ms: elapsed } : { state: "failed", ms: elapsed },
+        tutor: data.tutor.ok ? { state: "done", ms: elapsed } : { state: "failed", ms: elapsed },
+        quiz: data.quiz.ok ? { state: "done", ms: elapsed } : { state: "failed", ms: elapsed },
+        analogy: data.analogy.ok ? { state: "done", ms: elapsed } : { state: "failed", ms: elapsed },
+      });
       setPackId((n) => n + 1);
       setSessions((prev) =>
         [{ id: makeId(), createdAt: Date.now(), material: text, topic: title, pack: data }, ...prev].slice(
@@ -1367,6 +1410,13 @@ export default function Home() {
         ),
       );
     } catch (err) {
+      const elapsed = Math.max(1, Date.now() - startedAt);
+      setCouncil({
+        summary: { state: "failed", ms: elapsed },
+        tutor: { state: "failed", ms: elapsed },
+        quiz: { state: "failed", ms: elapsed },
+        analogy: { state: "failed", ms: elapsed },
+      });
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
       setLoading(false);
@@ -1730,7 +1780,8 @@ export default function Home() {
             </div>
           </form>
 
-          <HistoryDrawer sessions={sessions} onOpen={openSession} onClear={() => setSessions([])} />
+          <HistoryDrawer sessions={sessions} onOpen={openSession} onDelete={(id: string) => setSessions((prev) => prev.filter((item) => item.id !== id))}
+            onClear={() => setConfirmClearAll(true)} />
 
           {error && (
             <p
@@ -1751,7 +1802,10 @@ export default function Home() {
           {pack && (
             <div id="results" className="mt-8 scroll-mt-24">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-violet-50 p-3 text-sm text-violet-950">
-                <p>💡 Pack ready. Practise it in its own space:</p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p>💡 Pack ready. Practise it in its own space:</p>
+                  <button type="button" onClick={() => downloadPackMarkdown(pack, topic || packMaterial)} className="rounded-lg border border-violet-300 bg-white px-3 py-1 text-xs font-semibold text-violet-900 hover:bg-violet-50">Export Markdown</button>
+                </div>
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -1808,6 +1862,12 @@ export default function Home() {
         </div>
 
         {/* PROGRESS view */}
+        {/* WELL-BEING view */}
+        <div hidden={view !== "wellbeing"} className="view-enter pt-10">
+          <ViewHeading id="wellbeing" title="Well-being & IB Pacing" sub="Optional check-ins, private reflections, sustainable study sessions, and IB Survival Mode." />
+          <StudentWellbeingSystem />
+        </div>
+
         <div hidden={view !== "progress"} className="view-enter pt-10">
           <ViewHeading id="progress" title="Your progress" sub="What the council has noticed about your thinking, saved in this browser only." />
           <ProgressPanel progress={progress} onReset={resetProgress} />
@@ -1906,6 +1966,29 @@ export default function Home() {
           Notes you paste are sent to third-party AI models via OpenRouter. AI can make mistakes. Not affiliated with or endorsed by the International Baccalaureate.
         </p>
       </footer>
+      {showTop && (
+        <button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          aria-label="Scroll to top"
+          className="no-print fixed bottom-5 right-5 z-40 rounded-full bg-slate-950 px-3.5 py-2 text-xs font-semibold text-white shadow-lg transition hover:bg-violet-800"
+        >
+          ^ Top
+        </button>
+      )}
+
+      {confirmClearAll && (
+        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="clear-sessions-title">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+            <h3 id="clear-sessions-title" className="text-lg font-bold text-slate-900">Clear all past sessions?</h3>
+            <p className="mt-2 text-sm text-slate-600">This removes all saved study packs from this browser. Your well-being data is not affected.</p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setConfirmClearAll(false)} className="rounded-lg border border-black/10 px-3.5 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+              <button type="button" onClick={() => { setSessions([]); setConfirmClearAll(false); }} className="rounded-lg bg-rose-600 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-rose-700">Clear all</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -38,10 +38,8 @@ export function normalize(text: string): string {
   return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
-/** Strips our own delimiter tags from untrusted text so it cannot close a block early. */
-export function neutralize(text: string): string {
-  return text.replace(/<\/?(material|question|reference_answer|student_answer|answer_type|student_confidence|learning_context)\s*>/gi, "");
-}
+// Moved to ./sanitize so context.ts can use it too. Re-exported so existing imports keep working.
+export { neutralize } from "./sanitize";
 
 /**
  * Hard safeguard that runs before any AI call: a guess or a one-word reply is

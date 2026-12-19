@@ -73,6 +73,7 @@ export function useStoredContext(): [LearningContext, (next: LearningContext) =>
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time hydration from localStorage
       if (raw) setContext(readContext(JSON.parse(raw)));
     } catch {
       // Private mode or unreadable value: start empty.

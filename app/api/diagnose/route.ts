@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { AuthError, runAgent } from "../../../lib/ai/openrouter";
 import type { DiagnosisBreakdown } from "../../../components/MisconceptionReport";
+import { rejectIfLimited } from "../../../lib/server/guard";
+import { readJsonBody } from "../../../lib/server/readBody";
+import { isRecord } from "../../../lib/ai/json";
 
 export const maxDuration = 60;
 
@@ -58,7 +61,12 @@ function buildFallbackDiagnosis(studentAnswer: string, question: string): Diagno
 }
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => null);
+  // Cheap checks first, before any model call is paid for.
+  const limited = rejectIfLimited(request);
+  if (limited) return limited;
+  const read = await readJsonBody(request);
+  if (!read.ok) return NextResponse.json({ ok: false, error: read.error }, { status: read.status });
+  const body = isRecord(read.value) ? read.value : null;
   const question = typeof body?.question === "string" ? body.question.trim() : "";
   const answer = typeof body?.answer === "string" ? body.answer.trim() : "";
   const context = typeof body?.context === "string" ? body.context.trim() : "";

@@ -9,7 +9,8 @@ import { parseDiagnosis } from "../lib/ai/diagnose";
 import type { StudyAgent } from "../lib/ai/models";
 import { parseAnalogy, parseQuiz, parseSummary, parseTutor } from "../lib/ai/parsers";
 import { PROMPTS } from "../lib/ai/prompts";
-import { generateStudyPack } from "../lib/ai/study";
+import { generateSingleAgent, generateStudyPack } from "../lib/ai/study";
+import { requestAgent, requestStudyPack, type AgentOutcome } from "../lib/client/studyRequests";
 import { deriveTopic } from "../lib/ai/topic";
 import { detectCommandTerm } from "../lib/ib/commandTerms";
 
@@ -174,9 +175,113 @@ async function main() {
         assert.ok(s.user.startsWith("<learning_context>\nSubject: Physics\nLevel: HL\nTopic focus: Mechanics"), `${s.agent} user message`);
       }
     });
+    await check("single agent: returns only that agent's result, and a failure stays contained", async () => {
+      const summary = await generateSingleAgent("test-key", "summary", "Newton's laws of motion");
+      assert.ok(summary.ok && summary.model);
+      const quiz = await generateSingleAgent("test-key", "quiz", "Newton's laws of motion");
+      assert.ok(!quiz.ok && quiz.error === "Model did not return valid JSON");
+    });
   } finally {
     globalThis.fetch = realFetch;
   }
+
+  console.log("Browser requests (mocked /api/study)");
+  type StudyAgentKey = StudyAgent;
+  const VALID: Record<StudyAgentKey, unknown> = {
+    summary: { ok: true, data: { title: "T", bullets: ["a", "b", "c", "d", "e"] }, model: "m1" },
+    tutor: { ok: true, data: [1, 2, 3].map((n) => ({ question: `q${n}`, hint: `h${n}` })), model: "m2" },
+    quiz: { ok: true, data: [quizQ(1, 0), quizQ(2, 1), quizQ(3, 2)], model: "m3" },
+    analogy: { ok: true, data: LONG_ANALOGY, model: "m4" },
+  };
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+  function mockServer(
+    overrides: Partial<Record<StudyAgentKey, () => Response | Promise<Response>>> = {},
+    delays: Partial<Record<StudyAgentKey, number>> = {},
+  ) {
+    const bodies: Record<string, unknown>[] = [];
+    const fetchImpl = (async (_url: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      bodies.push(body);
+      const agent = body.agent as StudyAgentKey;
+      await new Promise((resolve) => setTimeout(resolve, delays[agent] ?? 0));
+      return overrides[agent] ? overrides[agent]!() : json(VALID[agent]);
+    }) as typeof fetch;
+    return { fetchImpl, bodies };
+  }
+
+  await check("four parallel requests; each agent reports as it finishes; pack gets a topicId", async () => {
+    // The agent requested LAST finishes FIRST, so "reported as it finishes" differs from "reported in request order".
+    const { fetchImpl, bodies } = mockServer({}, { analogy: 5, quiz: 30, tutor: 55, summary: 80 });
+    const order: string[] = [];
+    const outcomes: AgentOutcome[] = [];
+    const pack = await requestStudyPack("Newton's laws", undefined, (agent, outcome) => {
+      order.push(agent);
+      outcomes.push(outcome);
+    }, fetchImpl);
+    assert.equal(bodies.length, 4);
+    assert.deepEqual(bodies.map((b) => b.agent).sort(), ["analogy", "quiz", "summary", "tutor"]);
+    assert.ok(bodies.every((b) => b.mode === "study" && !("context" in b)), "no context key when none is chosen");
+    assert.deepEqual(order, ["analogy", "quiz", "tutor", "summary"], "reported in the order they finish, not the order requested");
+    assert.ok(outcomes.every((o) => o.state === "done" && o.ms >= 0));
+    assert.ok(outcomes.every((o, i) => i === 0 || o.ms >= outcomes[i - 1].ms), "elapsed time only goes up");
+    assert.ok(pack.summary.ok && pack.tutor.ok && pack.quiz.ok && pack.analogy.ok);
+    assert.match(pack.topicId ?? "", /^general:notes-[0-9a-f]{8}$/);
+    assert.ok(StudyPackSchema.safeParse(pack).success);
+  });
+
+  await check("a chosen context is sent with every agent and shapes the topicId", async () => {
+    const { fetchImpl, bodies } = mockServer();
+    const ctx = { subject: "Physics", level: "HL" as const, topicHint: "Mechanics" };
+    const pack = await requestStudyPack("Newton's laws", ctx, undefined, fetchImpl);
+    assert.ok(bodies.every((b) => JSON.stringify(b.context) === JSON.stringify(ctx)));
+    assert.equal(pack.topicId, "physics-hl:mechanics");
+    assert.equal(pack.topicLabel, "Mechanics");
+  });
+
+  await check("partial failure: failed agents carry their own message, the rest still arrive", async () => {
+    const { fetchImpl } = mockServer({
+      quiz: () => json({ ok: false, error: "Quiz had fewer than 3 usable questions" }),
+      tutor: () => json({ error: "Boom" }, 500),
+    });
+    const states: Record<string, string> = {};
+    const pack = await requestStudyPack("notes", undefined, (a, o) => (states[a] = o.state), fetchImpl);
+    assert.ok(pack.summary.ok && pack.analogy.ok);
+    assert.ok(!pack.quiz.ok && pack.quiz.error === "Quiz had fewer than 3 usable questions");
+    assert.ok(!pack.tutor.ok && pack.tutor.error === "Boom");
+    assert.deepEqual(states, { summary: "done", tutor: "failed", quiz: "failed", analogy: "done" });
+    assert.ok(StudyPackSchema.safeParse(pack).success, "a pack with failures is still a valid pack");
+  });
+
+  await check("all agents failed: one clear error (shared cause alone, otherwise prefixed)", async () => {
+    const down = () => json({ error: "OPENROUTER_API_KEY is not set." }, 500);
+    const same = mockServer({ summary: down, tutor: down, quiz: down, analogy: down });
+    await assert.rejects(requestStudyPack("notes", undefined, undefined, same.fetchImpl), { message: "OPENROUTER_API_KEY is not set." });
+
+    const fail = (error: string) => () => json({ ok: false, error });
+    const mixed = mockServer({ summary: fail("A"), tutor: fail("B"), quiz: fail("C"), analogy: fail("D") });
+    await assert.rejects(requestStudyPack("notes", undefined, undefined, mixed.fetchImpl), { message: "All four agents failed. A" });
+  });
+
+  await check("bad replies become readable failures instead of crashes", async () => {
+    const { fetchImpl } = mockServer({
+      summary: () => json({ ok: true, data: {}, model: "m" }),
+      tutor: () => new Response("<html>Bad gateway</html>", { status: 502 }),
+      analogy: () => { throw new TypeError("Failed to fetch"); },
+    });
+    const pack = await requestStudyPack("notes", undefined, undefined, fetchImpl);
+    assert.ok(!pack.summary.ok && pack.summary.error === "The server sent an unexpected response. Try again.");
+    assert.ok(!pack.tutor.ok && pack.tutor.error === "The server did not respond properly. Try again.");
+    assert.ok(!pack.analogy.ok && pack.analogy.error === "Could not reach the server. Check your connection and try again.");
+    assert.ok(pack.quiz.ok);
+  });
+
+  await check("retry: re-runs just one agent and sends the same context", async () => {
+    const { fetchImpl, bodies } = mockServer();
+    const result = await requestAgent("quiz", "notes", { level: "SL" }, fetchImpl);
+    assert.ok(result.ok && result.model === "m3");
+    assert.equal(bodies.length, 1);
+    assert.deepEqual(bodies[0], { mode: "study", agent: "quiz", material: "notes", context: { level: "SL" } });
+  });
 
   console.log(failures.length ? `\n${failures.length} check(s) FAILED` : "\nAll checks passed.");
   if (failures.length) process.exitCode = 1;

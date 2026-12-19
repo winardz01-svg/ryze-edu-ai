@@ -2,6 +2,7 @@ import { LearningContextSchema, type Level, type Audience, type LearningContext 
 import { formatTerms, termsForDepths } from "../ib/commandTerms";
 import type { AgentName, StudyAgent } from "./models";
 import { isRecord } from "./json";
+import { neutralize } from "./sanitize";
 import { PROMPTS } from "./prompts";
 
 /*
@@ -130,5 +131,5 @@ export function buildSystemPrompt(agent: StudyAgent, context?: LearningContext):
 
 export function buildUserMessage(material: string, context?: LearningContext): string {
   const block = contextBlock(context);
-  return `${block ? `${block}\n` : ""}<material>\n${material}\n</material>`;
+  return `${block ? `${block}\n` : ""}<material>\n${neutralize(material)}\n</material>`;
 }

@@ -134,9 +134,12 @@ export function MindMap({
   }
 
   useEffect(() => {
+    // Resets the map when the topic changes, then loads the new one.
+    /* eslint-disable react-hooks/set-state-in-effect */
     setMapData(null);
     setHistory([]);
     void fetchMindMap();
+    /* eslint-enable react-hooks/set-state-in-effect */
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [topic]);
 

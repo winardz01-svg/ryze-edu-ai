@@ -14,8 +14,10 @@ import {
 import { contextBlock, parseLearningContext } from "@/lib/ai/context";
 import { asText, isRecord } from "@/lib/ai/json";
 import { runAgent } from "@/lib/ai/openrouter";
-import { generateStudyPack } from "@/lib/ai/study";
-import { ConfidenceSchema } from "@/lib/contracts";
+import { generateSingleAgent, generateStudyPack } from "@/lib/ai/study";
+import { rejectIfLimited } from "@/lib/server/guard";
+import { readJsonBody } from "@/lib/server/readBody";
+import { ConfidenceSchema, StudyAgentSchema } from "@/lib/contracts";
 import type { Diagnosis, DiagnoseResponse, Difficulty, NextDifficulty } from "@/lib/contracts";
 
 // Must stay in this file: Next.js reads route config from the route module itself.
@@ -142,6 +144,13 @@ async function handleStudy(apiKey: string, body: Record<string, unknown>) {
   const parsedContext = parseLearningContext(body.context);
   if (!parsedContext.ok) return bad(parsedContext.error);
 
+  // Optional: run just one agent and return its result alone (live status and per-agent retry).
+  if (body.agent !== undefined) {
+    const agent = StudyAgentSchema.safeParse(body.agent);
+    if (!agent.success) return bad('agent must be "summary", "tutor", "quiz" or "analogy".');
+    return NextResponse.json(await generateSingleAgent(apiKey, agent.data, material, parsedContext.context));
+  }
+
   const pack = await generateStudyPack(apiKey, material, parsedContext.context);
   const { summary, tutor, quiz, analogy } = pack;
 
@@ -160,8 +169,13 @@ export async function POST(request: Request) {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) return bad("OPENROUTER_API_KEY is not set on the server.", 500);
 
-  const parsed: unknown = await request.json().catch(() => null);
-  const body = isRecord(parsed) ? parsed : {};
+  // Cheap checks first, before any model call is paid for.
+  const limited = rejectIfLimited(request);
+  if (limited) return limited;
+
+  const read = await readJsonBody(request);
+  if (!read.ok) return bad(read.error, read.status);
+  const body = isRecord(read.value) ? read.value : {};
 
   // A missing mode means "study", so the existing frontend call keeps working.
   const mode = body.mode === undefined ? "study" : body.mode;

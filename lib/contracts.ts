@@ -41,6 +41,9 @@ export const QuizQuestionsSchema = z.array(QuizQuestionSchema).length(3);
 
 export const AnalogySchema = z.string().min(120);
 
+/** The four study agents, in the order the UI shows them. */
+export const StudyAgentSchema = z.enum(["summary", "tutor", "quiz", "analogy"]);
+
 /** One agent's outcome: either its data (and which model produced it) or a readable error. */
 export function agentResultSchema<T extends z.ZodType>(data: T) {
   return z.discriminatedUnion("ok", [
@@ -125,6 +128,7 @@ export type Summary = z.infer<typeof SummarySchema>;
 export type TutorQuestion = z.infer<typeof TutorQuestionSchema>;
 export type QuizQuestion = z.infer<typeof QuizQuestionSchema>;
 export type StudyPack = z.infer<typeof StudyPackSchema>;
+export type StudyAgentName = z.infer<typeof StudyAgentSchema>;
 export type Level = z.infer<typeof LevelSchema>;
 export type Audience = z.infer<typeof AudienceSchema>;
 export type LearningContext = z.infer<typeof LearningContextSchema>;

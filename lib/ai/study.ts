@@ -16,6 +16,28 @@ export function runStudyAgent<T>(
 }
 
 /**
+ * Runs ONE study agent. The UI uses this to fire the four agents as separate requests (so each card can
+ * report as it finishes) and to retry a single failed agent. Never rejects, like runAgent.
+ */
+export function generateSingleAgent(
+  apiKey: string,
+  agent: StudyAgent,
+  material: string,
+  context?: LearningContext,
+): Promise<StudyPack[StudyAgent]> {
+  switch (agent) {
+    case "summary":
+      return runStudyAgent("summary", apiKey, material, parseSummary, context);
+    case "tutor":
+      return runStudyAgent("tutor", apiKey, material, parseTutor, context);
+    case "quiz":
+      return runStudyAgent("quiz", apiKey, material, parseQuiz, context);
+    case "analogy":
+      return runStudyAgent("analogy", apiKey, material, parseAnalogy, context);
+  }
+}
+
+/**
  * Runs the four study agents in parallel. Safe with Promise.all because runAgent never rejects:
  * a failed agent comes back as { ok: false, error } and the others are unaffected.
  */
