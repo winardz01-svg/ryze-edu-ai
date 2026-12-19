@@ -1,5 +1,5 @@
 export const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-export const TIMEOUTS_MS = [18_000, 18_000];
+export const TIMEOUTS_MS = [12_000, 10_000];
 
 /**
  * Model chain for one agent: the first model is preferred, the second is the backup.
@@ -16,7 +16,7 @@ function chain(agent: string, defaults: string[]): string[] {
   return (fromEnv.length > 0 ? fromEnv : defaults).slice(0, TIMEOUTS_MS.length);
 }
 
-const DEFAULT_CHAIN = ["z-ai/glm-5.3:free", "openrouter/free"];
+const DEFAULT_CHAIN = ["google/gemma-4-31b-it:free", "nvidia/nemotron-3.5-lightning:free"];
 
 export const MODELS = {
   summary: chain("summary", DEFAULT_CHAIN),

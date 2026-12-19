@@ -10,7 +10,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // Serialize calls slightly so free endpoints aren't hit all at the exact same moment.
 let queue: Promise<unknown> = Promise.resolve();
 
-function enqueue<T>(fn: () => Promise<T>, gapMs = 900): Promise<T> {
+function enqueue<T>(fn: () => Promise<T>, gapMs = 250): Promise<T> {
   const run = queue.then(async () => {
     const result = await fn();
     await sleep(gapMs);
@@ -104,7 +104,7 @@ export async function runAgent<T>(
         console.error(`[${name}] ${model} (try ${attempt + 1}): ${lastError}`);
         if (error instanceof AuthError) return { ok: false, error: lastError };
         if (lastError.includes("Free rate limit reached")) {
-          await sleep(1500);
+          await sleep(300);
         }
       }
     }
