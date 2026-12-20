@@ -1,6 +1,6 @@
 # Ryze Edu AI — TraceLearn
 
-TraceLearn is an IB-focused learning companion. It combines AI-supported study and reasoning diagnosis with local workload planning and optional well-being reflection.
+TraceLearn is a learning companion built for Diploma Engineers and NextGen Innovators. It combines AI-supported study and reasoning diagnosis with local workload planning and optional well-being reflection.
 
 ## Requirements
 
@@ -49,10 +49,10 @@ npm run start
 - Misconception tracking and the existing interactive Mind Map.
 - Progress and saved study sessions in the current browser.
 
-### IB workload and well-being
-- Add and manage assessments, homework, IA, EE, TOK, CAS, and revision commitments.
+### Workload and well-being
+- Add and manage assessments, projects, essays, assignments, and revision commitments.
 - Due-date and estimated-effort overview.
-- IB Survival Mode priority sequence based on entered deadlines and effort.
+- Survival Mode priority sequence based on entered deadlines and effort.
 - Optional self-reported energy and overwhelm check-ins.
 - Sustainable session-length suggestions.
 - Private learning reflections.

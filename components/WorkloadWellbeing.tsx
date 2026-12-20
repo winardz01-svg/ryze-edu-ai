@@ -40,6 +40,7 @@ type Reflection = {
   nextStep: string;
 };
 
+// Legacy storage key kept as-is so tasks already saved in a browser keep loading.
 const TASKS_KEY = "tracelearn:ib-tasks:v1";
 const CHECKINS_KEY = "tracelearn:wellbeing-checkins:v1";
 const REFLECTIONS_KEY = "tracelearn:reflections:v1";
@@ -109,13 +110,16 @@ export function WorkloadWellbeing() {
   const [selectedMinutes, setSelectedMinutes] = useState(25);
 
   useEffect(() => {
-    const todayStr = formatLocalDate(new Date());
-    setCurrentDate(todayStr);
-    setDueDate((prev) => prev || todayStr);
-    setTasks(readList<Task>(TASKS_KEY));
-    setCheckIns(readList<CheckIn>(CHECKINS_KEY));
-    setReflections(readList<Reflection>(REFLECTIONS_KEY));
-    setHydrated(true);
+    const id = window.setTimeout(() => {
+      const todayStr = formatLocalDate(new Date());
+      setCurrentDate(todayStr);
+      setDueDate((prev) => prev || todayStr);
+      setTasks(readList<Task>(TASKS_KEY));
+      setCheckIns(readList<CheckIn>(CHECKINS_KEY));
+      setReflections(readList<Reflection>(REFLECTIONS_KEY));
+      setHydrated(true);
+    }, 0);
+    return () => window.clearTimeout(id);
   }, []);
 
   useEffect(() => {
@@ -214,10 +218,10 @@ export function WorkloadWellbeing() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-violet-200 bg-gradient-to-r from-violet-50 via-white to-fuchsia-50 p-5">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-violet-700">IB Student Intelligence</p>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-violet-700">Student Workload</p>
           <h3 className="mt-1 text-xl font-bold tracking-tight">Your workload, with room to breathe.</h3>
           <p className="mt-1 max-w-2xl text-sm text-slate-600">
-            Organize IB commitments and reflect on your well-being. Your entries stay in this browser.
+            Organize your commitments and reflect on your well-being. Your entries stay in this browser.
           </p>
         </div>
         <div className="flex rounded-xl border border-violet-200 bg-white p-1">
@@ -250,7 +254,7 @@ export function WorkloadWellbeing() {
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="mb-4 flex items-center gap-2">
                 <Plus className="h-5 w-5 text-violet-700" />
-                <h4 className="font-bold">Add an IB commitment</h4>
+                <h4 className="font-bold">Add a commitment</h4>
               </div>
               <form onSubmit={addTask} className="space-y-3">
                 <label className="block text-sm font-medium text-slate-700">
@@ -272,7 +276,7 @@ export function WorkloadWellbeing() {
                       onChange={(e) => setSubject(e.target.value)}
                       className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
                     >
-                      {["Biology HL", "Chemistry SL", "History HL", "English HL", "Math AA SL", "TOK", "EE", "CAS", "Other"].map(
+                      {["Biology", "Chemistry", "Physics", "History", "English", "Mathematics", "Project", "Other"].map(
                         (s) => (
                           <option key={s}>{s}</option>
                         ),
@@ -286,7 +290,7 @@ export function WorkloadWellbeing() {
                       onChange={(e) => setCategory(e.target.value)}
                       className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
                     >
-                      {["Assessment", "Internal Assessment", "Extended Essay", "TOK", "CAS", "Homework", "Revision", "Other"].map(
+                      {["Assessment", "Project", "Essay", "Presentation", "Homework", "Revision", "Other"].map(
                         (s) => (
                           <option key={s}>{s}</option>
                         ),
@@ -330,7 +334,7 @@ export function WorkloadWellbeing() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Sparkles className="h-5 w-5 text-violet-700" />
-                  <h4 className="font-bold">IB Survival Mode</h4>
+                  <h4 className="font-bold">Survival Mode</h4>
                 </div>
                 <button
                   type="button"
@@ -392,7 +396,7 @@ export function WorkloadWellbeing() {
             </div>
             {activeTasks.length === 0 ? (
               <div className="rounded-xl bg-slate-50 p-6 text-center text-sm text-slate-600">
-                No open commitments yet. Add an assessment, IA milestone, or assignment above.
+                No open commitments yet. Add an assessment, project milestone, or assignment above.
               </div>
             ) : (
               <ul className="space-y-2">

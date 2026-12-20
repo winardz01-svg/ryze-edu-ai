@@ -37,15 +37,19 @@ export function parseTutor(raw: string): TutorQuestion[] {
 export function toQuizQuestion(item: unknown): QuizQuestion | null {
   if (!isRecord(item) || !Array.isArray(item.options)) return null;
 
-  const rawIndex = item.correctIndex;
+  const rawIndex = item.correctIndex ?? item.answer ?? item.correctAnswer;
+  let index = NaN;
+  if (typeof rawIndex === "number") index = rawIndex;
+  else if (typeof rawIndex === "string") {
+    const trimmed = rawIndex.trim();
+    // Models sometimes send the index as "2", or as a letter such as "B" / "b)".
+    if (/^\d+$/.test(trimmed)) index = Number(trimmed);
+    else if (/^[a-dA-D]\)?$/.test(trimmed)) index = trimmed.toUpperCase().charCodeAt(0) - 65;
+  }
   const candidate = {
     question: asText(item.question),
     options: item.options.map((o) => String(o).trim()).filter(Boolean),
-    // Models sometimes send the index as a string such as "2".
-    correctIndex:
-      typeof rawIndex === "number" || (typeof rawIndex === "string" && rawIndex.trim())
-        ? Number(rawIndex)
-        : NaN,
+    correctIndex: index,
     explanation: asText(item.explanation) || "No explanation was provided.",
   };
 

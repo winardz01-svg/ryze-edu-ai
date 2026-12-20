@@ -16,7 +16,7 @@ const DiagnosisSchema = z.object({
   followUpQuestion: z.string().optional(),
 });
 
-const SYSTEM_PROMPT = `You are an IB Diploma tutor diagnosing student reasoning.
+const SYSTEM_PROMPT = `You are a tutor diagnosing student reasoning.
 Analyze the student's answer against the question and study context, and return ONLY raw JSON (no markdown fences, no extra text):
 
 {

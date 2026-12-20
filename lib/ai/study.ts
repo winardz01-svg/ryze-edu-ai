@@ -11,8 +11,17 @@ export function runStudyAgent<T>(
   material: string,
   parse: (raw: string) => T,
   context?: LearningContext,
+  deadlineAt?: number,
 ): Promise<AgentResult<T>> {
-  return runAgent(name, apiKey, buildSystemPrompt(name, context), buildUserMessage(material, context), parse);
+  return runAgent(
+    name,
+    apiKey,
+    buildSystemPrompt(name, context),
+    buildUserMessage(material, context),
+    parse,
+    0.4,
+    deadlineAt,
+  );
 }
 
 /**
@@ -24,16 +33,17 @@ export function generateSingleAgent(
   agent: StudyAgent,
   material: string,
   context?: LearningContext,
+  deadlineAt?: number,
 ): Promise<StudyPack[StudyAgent]> {
   switch (agent) {
     case "summary":
-      return runStudyAgent("summary", apiKey, material, parseSummary, context);
+      return runStudyAgent("summary", apiKey, material, parseSummary, context, deadlineAt);
     case "tutor":
-      return runStudyAgent("tutor", apiKey, material, parseTutor, context);
+      return runStudyAgent("tutor", apiKey, material, parseTutor, context, deadlineAt);
     case "quiz":
-      return runStudyAgent("quiz", apiKey, material, parseQuiz, context);
+      return runStudyAgent("quiz", apiKey, material, parseQuiz, context, deadlineAt);
     case "analogy":
-      return runStudyAgent("analogy", apiKey, material, parseAnalogy, context);
+      return runStudyAgent("analogy", apiKey, material, parseAnalogy, context, deadlineAt);
   }
 }
 
@@ -45,12 +55,15 @@ export async function generateStudyPack(
   apiKey: string,
   material: string,
   context?: LearningContext,
+  deadlineAt?: number,
 ): Promise<StudyPack> {
+  // One shared deadline for all four agents, so the whole request returns before Vercel's timeout.
+  const deadline = deadlineAt ?? Date.now() + 50_000;
   const [summary, tutor, quiz, analogy] = await Promise.all([
-    runStudyAgent("summary", apiKey, material, parseSummary, context),
-    runStudyAgent("tutor", apiKey, material, parseTutor, context),
-    runStudyAgent("quiz", apiKey, material, parseQuiz, context),
-    runStudyAgent("analogy", apiKey, material, parseAnalogy, context),
+    runStudyAgent("summary", apiKey, material, parseSummary, context, deadline),
+    runStudyAgent("tutor", apiKey, material, parseTutor, context, deadline),
+    runStudyAgent("quiz", apiKey, material, parseQuiz, context, deadline),
+    runStudyAgent("analogy", apiKey, material, parseAnalogy, context, deadline),
   ]);
   // Added to the pack so the frontend can track progress per topic without a second request.
   return { summary, tutor, quiz, analogy, ...deriveTopic(material, context) };

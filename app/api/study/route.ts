@@ -13,7 +13,7 @@ import {
 } from "@/lib/ai/diagnose";
 import { contextBlock, parseLearningContext } from "@/lib/ai/context";
 import { asText, isRecord } from "@/lib/ai/json";
-import { runAgent } from "@/lib/ai/openrouter";
+import { BUDGET_MS, runAgent } from "@/lib/ai/openrouter";
 import { generateSingleAgent, generateStudyPack } from "@/lib/ai/study";
 import { rejectIfLimited } from "@/lib/server/guard";
 import { readJsonBody } from "@/lib/server/readBody";
@@ -121,8 +121,10 @@ async function handleDiagnose(apiKey: string, body: Record<string, unknown>) {
     apiKey,
     system,
     user,
-    (raw) => parseDiagnosis(raw, missDirection),
+    // Pass the answer and source so quoted evidence is checked against the student's real words.
+    (raw) => parseDiagnosis(raw, missDirection, { answer: studentAnswer, source }),
     0.2,
+    Date.now() + BUDGET_MS,
   );
 
   if (!result.ok) return bad(`Diagnosis failed. ${result.error}`, 502);
@@ -144,14 +146,18 @@ async function handleStudy(apiKey: string, body: Record<string, unknown>) {
   const parsedContext = parseLearningContext(body.context);
   if (!parsedContext.ok) return bad(parsedContext.error);
 
+  const deadline = Date.now() + BUDGET_MS;
+
   // Optional: run just one agent and return its result alone (live status and per-agent retry).
   if (body.agent !== undefined) {
     const agent = StudyAgentSchema.safeParse(body.agent);
     if (!agent.success) return bad('agent must be "summary", "tutor", "quiz" or "analogy".');
-    return NextResponse.json(await generateSingleAgent(apiKey, agent.data, material, parsedContext.context));
+    return NextResponse.json(
+      await generateSingleAgent(apiKey, agent.data, material, parsedContext.context, deadline),
+    );
   }
 
-  const pack = await generateStudyPack(apiKey, material, parsedContext.context);
+  const pack = await generateStudyPack(apiKey, material, parsedContext.context, deadline);
   const { summary, tutor, quiz, analogy } = pack;
 
   if (!summary.ok && !tutor.ok && !quiz.ok && !analogy.ok) {

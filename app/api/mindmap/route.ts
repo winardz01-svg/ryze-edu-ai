@@ -9,7 +9,7 @@ export const maxDuration = 60;
 
 const MindMapSchema = z.object({
   center: z.string().min(1),
-  ibFocus: z.string().optional(),
+  examFocus: z.string().optional(),
   branches: z
     .array(
       z.object({
@@ -30,16 +30,16 @@ const MindMapSchema = z.object({
     .max(5),
 });
 
-export type IBBranch = z.infer<typeof MindMapSchema>["branches"][number];
-export type IBMindMap = z.infer<typeof MindMapSchema>;
+export type MindMapBranch = z.infer<typeof MindMapSchema>["branches"][number];
+export type MindMapResult = z.infer<typeof MindMapSchema>;
 
-const SYSTEM_PROMPT = `You are an IB Diploma Programme curriculum tutor.
+const SYSTEM_PROMPT = `You are a curriculum tutor building a revision mind map.
 Output ONLY a single raw JSON object (no markdown, no intro text, no trailing notes).
 
 Schema:
 {
   "center": "Short Topic Title",
-  "ibFocus": "One-sentence IB syllabus or exam connection",
+  "examFocus": "One-sentence syllabus or exam connection",
   "branches": [
     {
       "label": "PILLAR NAME",
@@ -47,7 +47,7 @@ Schema:
       "subtopics": [
         {
           "label": "Sub-concept",
-          "details": ["Short IB fact/mechanism", "Contrast or example"]
+          "details": ["Short fact or mechanism", "Contrast or example"]
         }
       ]
     }
@@ -57,10 +57,10 @@ Schema:
 Rules:
 - 4 main branches with distinct colors ("violet", "emerald", "sky", "amber").
 - 2 to 3 subtopics per branch, and 2 short details per subtopic.
-- Go beyond the summary with accurate IB concepts, mechanisms, and exam links.
+- Go beyond the summary with accurate subject concepts, mechanisms, and exam links.
 - Keep every string concise (2-7 words).`;
 
-function extractJson(raw: string): IBMindMap {
+function extractJson(raw: string): MindMapResult {
   const cleaned = raw
     .trim()
     .replace(/^```(?:json)?\s*/i, "")
@@ -70,14 +70,19 @@ function extractJson(raw: string): IBMindMap {
   if (start === -1 || end === -1) {
     throw new Error("Model did not return valid mind map JSON.");
   }
-  return MindMapSchema.parse(JSON.parse(cleaned.slice(start, end + 1)));
+  const parsed: unknown = JSON.parse(cleaned.slice(start, end + 1));
+  // Older responses may use ibFocus; map it to examFocus.
+  if (isRecord(parsed) && typeof parsed.ibFocus === "string" && parsed.examFocus === undefined) {
+    parsed.examFocus = parsed.ibFocus;
+  }
+  return MindMapSchema.parse(parsed);
 }
 
-function buildFallbackMap(topic: string, rawBullets: string[]): IBMindMap {
-  const colors: IBBranch["color"][] = ["violet", "emerald", "sky", "amber"];
+function buildFallbackMap(topic: string, rawBullets: string[]): MindMapResult {
+  const colors: MindMapBranch["color"][] = ["violet", "emerald", "sky", "amber"];
   const items = rawBullets.length > 0 ? rawBullets : [topic];
 
-  const branches: IBBranch[] = items.slice(0, 4).map((b, idx) => {
+  const branches: MindMapBranch[] = items.slice(0, 4).map((b, idx) => {
     const clean = b.replace(/^Key concept:\s*/i, "").trim();
     const clauses = clean
       .split(/[,;—–-]|\b(?:where|which|giving|leading|through)\b/i)
@@ -98,9 +103,9 @@ function buildFallbackMap(topic: string, rawBullets: string[]): IBMindMap {
           ],
         },
         {
-          label: "IB Exam Link",
+          label: "Exam Link",
           details: [
-            clauses[2]?.slice(0, 45) || "Explain cause-and-effect in Paper 2",
+            clauses[2]?.slice(0, 45) || "Explain cause and effect in exam answers",
             "Compare with related syllabus models",
           ],
         },
@@ -111,7 +116,7 @@ function buildFallbackMap(topic: string, rawBullets: string[]): IBMindMap {
   while (branches.length < 3) {
     const idx = branches.length;
     branches.push({
-      label: idx === 1 ? "EVIDENCE & DATA" : "IB PAPER 2 FOCUS",
+      label: idx === 1 ? "EVIDENCE & DATA" : "EXAM FOCUS",
       color: colors[idx % colors.length],
       subtopics: [
         {
@@ -128,7 +133,7 @@ function buildFallbackMap(topic: string, rawBullets: string[]): IBMindMap {
 
   return {
     center: topic.split(/\s+/).slice(0, 4).join(" "),
-    ibFocus: "IB Diploma Concept Breakdown — click any node to inspect or expand.",
+    examFocus: "Concept Breakdown — click any node to inspect or expand.",
     branches,
   };
 }
@@ -161,8 +166,8 @@ export async function POST(request: Request) {
   }
 
   const userPrompt = expandBranch
-    ? `Expand "${expandBranch}" under topic "${topic}" into an IB mind map.\nContext:\n${(material || bullets).slice(0, 2500)}`
-    : `Topic: ${topic}\nSummary:\n- ${bullets}\nNotes:\n${material.slice(0, 2500)}\nBuild an IB revision mind map expanding on these concepts.`;
+    ? `Expand "${expandBranch}" under topic "${topic}" into a mind map.\nContext:\n${(material || bullets).slice(0, 2500)}`
+    : `Topic: ${topic}\nSummary:\n- ${bullets}\nNotes:\n${material.slice(0, 2500)}\nBuild a revision mind map expanding on these concepts.`;
 
   try {
     const result = await runAgent("summary", apiKey, SYSTEM_PROMPT, userPrompt, extractJson, 0.3);

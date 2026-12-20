@@ -6,7 +6,7 @@ import { neutralize } from "./sanitize";
 import { PROMPTS } from "./prompts";
 
 /*
- * LearningContext = who the student is and what they are studying (IB subject, HL/SL, topic, audience).
+ * LearningContext = who the student is and what they are studying (subject, HL/SL, topic, audience).
  * It is optional everywhere. With no context, every prompt is byte-for-byte what it was before.
  */
 
@@ -72,19 +72,19 @@ const AUDIENCE_TEXT: Record<Audience, string> = {
   university: "Audience: an advanced student. Use precise terminology and go deeper into underlying mechanisms and assumptions.",
 };
 
-/** Only IB subjects/levels get IB-specific guidance. */
-const isIb = (context: LearningContext) => Boolean(context.subject || context.level);
+/** Subject or level gets course-specific guidance such as command terms. */
+const hasCourseContext = (context: LearningContext) => Boolean(context.subject || context.level);
 
 function commandTermGuidance(agent: AgentName): string {
   // A few terms per depth keeps the prompt short. Summary and analogy do not write questions, so they get none.
   const list = formatTerms(termsForDepths([1, 2, 3], 3));
   switch (agent) {
     case "tutor":
-      return `Begin each question with an IB command term: question 1 at recall depth, question 2 at application depth, question 3 at reasoning or evaluation depth. Terms to choose from:\n${list}`;
+      return `Begin each question with a command term: question 1 at recall depth, question 2 at application depth, question 3 at reasoning or evaluation depth. Terms to choose from:\n${list}`;
     case "quiz":
-      return `Write each question stem so it tests the depth an IB command term asks for (for example, "Which statement correctly explains..." for Explain). Reference terms:\n${list}`;
+      return `Write each question stem so it tests the depth a command term asks for (for example, "Which statement correctly explains..." for Explain). Reference terms:\n${list}`;
     case "diagnose":
-      return `Make the follow-up question test the same idea at the depth of one of these IB command terms:\n${list}`;
+      return `Make the follow-up question test the same idea at the depth of one of these command terms:\n${list}`;
     default:
       return "";
   }
@@ -95,13 +95,13 @@ export function contextGuidance(agent: AgentName, context: LearningContext | und
   if (!context) return "";
 
   const lines: string[] = [];
-  if (isIb(context)) {
-    lines.push("The student is preparing for the IB Diploma Programme and the question style should suit it.");
+  if (hasCourseContext(context)) {
+    lines.push("The student's subject and level are in the learning context, and the question style should suit that course.");
   }
   if (context.level) lines.push(LEVEL_TEXT[context.level]);
   if (context.audience) lines.push(AUDIENCE_TEXT[context.audience]);
   if (context.topicHint) lines.push("Focus on the topic named in the learning context, using the student's material for detail.");
-  if (isIb(context)) {
+  if (hasCourseContext(context)) {
     const terms = commandTermGuidance(agent);
     if (terms) lines.push(terms);
   }

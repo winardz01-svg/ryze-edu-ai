@@ -4,7 +4,7 @@ import { useEffect, useState, type ChangeEvent } from "react";
 import type { Audience, LearningContext, Level } from "@/lib/contracts";
 
 /*
- * Lets the student say what they are studying (IB subject, SL/HL, topic, how they like things explained).
+ * Lets the student say what they are studying (subject, level, topic, how they like things explained).
  * Everything is optional. With nothing filled in, requests are exactly what they were before.
  */
 
@@ -19,8 +19,8 @@ const SUBJECTS = [
   "Chemistry",
   "Physics",
   "Computer Science",
-  "Mathematics: Analysis and Approaches",
-  "Mathematics: Applications and Interpretation",
+  "Mathematics",
+  "Further Mathematics",
   "Economics",
   "Business Management",
   "History",
@@ -31,8 +31,8 @@ const SUBJECTS = [
 
 const LEVELS: { value: Level | undefined; label: string }[] = [
   { value: undefined, label: "Any" },
-  { value: "SL", label: "SL" },
-  { value: "HL", label: "HL" },
+  { value: "SL", label: "SL (Standard)" },
+  { value: "HL", label: "HL (Higher)" },
 ];
 
 const AUDIENCES: { value: Audience | ""; label: string }[] = [
@@ -113,7 +113,7 @@ export function ContextPicker({
       className="mt-4 rounded-2xl border border-violet-200 bg-violet-50/60 p-4 disabled:opacity-70"
     >
       <legend className="px-1 text-xs font-bold uppercase tracking-wide text-violet-900">
-        🎓 IB context (optional)
+        🎓 Study context (optional)
       </legend>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -199,7 +199,7 @@ export function ContextPicker({
       </div>
 
       <p className="mt-3 text-xs text-slate-600">
-        Questions follow IB command terms and the level you pick. Use the same subject and topic wording each
+        Questions follow exam command terms and the level you pick. Use the same subject and topic wording each
         time so your progress stays grouped by topic.
       </p>
     </fieldset>

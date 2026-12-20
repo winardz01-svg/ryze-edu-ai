@@ -112,7 +112,7 @@ async function main() {
     const user = buildUserMessage("notes", r.ok ? r.context : undefined);
     assert.equal(user.split("</learning_context>").length - 1, 1, "exactly one closing tag");
   });
-  await check("prompts: IB context adds level guidance; tutor and quiz also get command terms", () => {
+  await check("prompts: subject/level context adds level guidance; tutor and quiz also get command terms", () => {
     const ctx = { subject: "Physics", level: "HL" as const };
     assert.ok(buildSystemPrompt("summary", ctx).includes("Higher Level (HL)"));
     assert.ok(!buildSystemPrompt("summary", ctx).includes("command term"), "summary writes no questions");
@@ -120,7 +120,7 @@ async function main() {
       assert.ok(buildSystemPrompt(a, ctx).includes("- Explain:"), `${a} should list command terms`);
     }
     assert.ok(buildSystemPrompt("quiz", { audience: "eli5" }).includes("beginner"), "audience alone still works");
-    assert.ok(!buildSystemPrompt("quiz", { audience: "eli5" }).includes("IB Diploma"), "no IB text without subject or level");
+    assert.ok(!buildSystemPrompt("quiz", { audience: "eli5" }).includes("command term"), "no command terms without subject or level");
   });
   await check("topicId: stable, readable, and independent of case/spacing", () => {
     const a = deriveTopic("notes", { subject: "Physics", level: "HL", topicHint: "Mechanics" });

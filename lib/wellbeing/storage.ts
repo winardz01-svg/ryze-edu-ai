@@ -4,7 +4,8 @@ export type OverwhelmLevel = "manageable" | "heavy" | "loaded";
 export type MoodTag = "focused" | "tired" | "anxious" | "curious" | "neutral";
 export type SessionDuration = 15 | 25 | 40;
 export type SessionStatus = "scheduled" | "in_progress" | "paused" | "completed" | "rescheduled";
-export type IbCategory = "IA" | "EE" | "TOK" | "CAS" | "Assignment" | "Test" | "Exam";
+// Legacy category values stay valid so data saved in localStorage keeps loading.
+export type WorkCategory = "IA" | "EE" | "TOK" | "CAS" | "Assignment" | "Test" | "Exam" | "Project" | "Essay" | "Activity";
 
 export interface CheckInEntry {
   id: string;
@@ -31,7 +32,7 @@ export interface StudySessionItem {
   id: string;
   title: string;
   subject: string;
-  category: IbCategory;
+  category: WorkCategory;
   durationMinutes: SessionDuration;
   breakMinutes: number;
   status: SessionStatus;
@@ -43,7 +44,7 @@ export interface SurvivalTask {
   id: string;
   title: string;
   subject: string;
-  category: IbCategory;
+  category: WorkCategory;
   dueDate: string; // YYYY-MM-DD
   estimatedMinutes: number;
   steps: string[];
@@ -116,7 +117,7 @@ export function recommendStudyPlan(params: {
     return {
       minutes: 40,
       breakMinutes: 10,
-      note: "Good window for deeper IB problem sets, IA outlining, or Mind Map synthesis with a 10-minute step-away break.",
+      note: "Good window for deeper problem sets, essay outlining, or Mind Map synthesis with a 10-minute step-away break.",
     };
   }
 
@@ -146,9 +147,9 @@ export function prioritizeSurvivalTasks(tasks: SurvivalTask[], nowMs?: number): 
 export function buildRealisticSchedule(
   tasks: SurvivalTask[],
   maxMinutes = 90
-): Array<{ title: string; category: IbCategory; subject: string; minutes: number; note: string }> {
+): Array<{ title: string; category: WorkCategory; subject: string; minutes: number; note: string }> {
   const ranked = prioritizeSurvivalTasks(tasks).filter((t) => !t.completed);
-  const blocks: Array<{ title: string; category: IbCategory; subject: string; minutes: number; note: string }> = [];
+  const blocks: Array<{ title: string; category: WorkCategory; subject: string; minutes: number; note: string }> = [];
   let used = 0;
 
   for (const task of ranked) {
@@ -160,7 +161,7 @@ export function buildRealisticSchedule(
     blocks.push({
       title: `${task.title} — ${nextStep}`,
       category: task.category,
-      subject: task.subject || "IB General",
+      subject: task.subject || "General",
       minutes: chunk,
       note: "Follow with a short break before starting the next block.",
     });

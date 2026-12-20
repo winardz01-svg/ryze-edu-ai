@@ -7,7 +7,7 @@ import type { LearningContext, StudyPack } from "./contracts";
  * The quiz distractors are real misconceptions on purpose, so the diagnose-and-follow-up loop has something to catch.
  */
 
-export const SAMPLE_MATERIAL = `Newton's laws of motion (IB Physics, Mechanics)
+export const SAMPLE_MATERIAL = `Newton's laws of motion (Physics, Mechanics)
 
 First law: an object stays at rest, or keeps moving at constant velocity, unless a resultant force acts on it.
 Second law: the resultant force equals the rate of change of momentum; for constant mass, F = ma.

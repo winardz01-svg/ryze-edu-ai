@@ -5,7 +5,7 @@ import {
   buildRealisticSchedule,
   CheckInEntry,
   EnergyLevel,
-  IbCategory,
+  WorkCategory,
   loadWellbeingSnapshot,
   MoodTag,
   OverwhelmLevel,
@@ -22,22 +22,27 @@ import {
 
 type SectionTab = "dashboard" | "checkin" | "journal" | "sessions" | "survival";
 
-const IB_CATEGORIES: IbCategory[] = [
-  "IA",
-  "EE",
-  "TOK",
-  "CAS",
+const WORK_CATEGORIES: WorkCategory[] = [
   "Assignment",
+  "Project",
+  "Essay",
+  "Activity",
   "Test",
   "Exam",
 ];
+
+function tomorrowISODate(): string {
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  return date.toISOString().slice(0, 10);
+}
 
 const TAB_ITEMS: Array<[SectionTab, string]> = [
   ["dashboard", "Dashboard"],
   ["checkin", "Check-in"],
   ["journal", "Reflection Journal"],
   ["sessions", "Study Sessions"],
-  ["survival", "IB Survival Mode"],
+  ["survival", "Survival Mode"],
 ];
 
 function makeId(prefix: string): string {
@@ -279,7 +284,7 @@ export default function StudentWellbeingSystem() {
 
   const [sessionTitle, setSessionTitle] = useState<string>("");
   const [sessionSubject, setSessionSubject] = useState<string>("");
-  const [sessionCategory, setSessionCategory] = useState<IbCategory>("Assignment");
+  const [sessionCategory, setSessionCategory] = useState<WorkCategory>("Assignment");
   const [durationMinutes, setDurationMinutes] = useState<SessionDuration>(25);
   const [breakMinutes, setBreakMinutes] = useState<number>(5);
   const [rescheduleDate, setRescheduleDate] = useState<string>("");
@@ -289,7 +294,7 @@ export default function StudentWellbeingSystem() {
 
   const [taskTitle, setTaskTitle] = useState<string>("");
   const [taskSubject, setTaskSubject] = useState<string>("");
-  const [taskCategory, setTaskCategory] = useState<IbCategory>("IA");
+  const [taskCategory, setTaskCategory] = useState<WorkCategory>("Assignment");
   const [taskDueDate, setTaskDueDate] = useState<string>("");
   const [taskMinutes, setTaskMinutes] = useState<number>(60);
   const [taskStepsRaw, setTaskStepsRaw] = useState<string>("");
@@ -408,7 +413,7 @@ export default function StudentWellbeingSystem() {
     const entry: ReflectionEntry = {
       id: makeId("ref"),
       createdAt: new Date().toISOString(),
-      subject: reflectionSubject.trim() || "General IB",
+      subject: reflectionSubject.trim() || "General",
       understood: understood.trim(),
       struggledWith: struggledWith.trim(),
       nextGoal: nextGoal.trim(),
@@ -424,7 +429,7 @@ export default function StudentWellbeingSystem() {
     const newSession: StudySessionItem = {
       id: makeId("ses"),
       title: sessionTitle.trim() || `${sessionCategory} Study Block`,
-      subject: sessionSubject.trim() || "IB Subject",
+      subject: sessionSubject.trim() || "General",
       category: sessionCategory,
       durationMinutes,
       breakMinutes: Math.max(0, breakMinutes),
@@ -471,8 +476,7 @@ export default function StudentWellbeingSystem() {
   }
 
   function handleRescheduleSession(sessionId: string, customDate?: string) {
-    const targetDate =
-      customDate || rescheduleDate || new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    const targetDate = customDate || rescheduleDate || tomorrowISODate();
     if (activeSessionId === sessionId) {
       setIsRunning(false);
       setActiveSessionId(null);
@@ -509,7 +513,7 @@ export default function StudentWellbeingSystem() {
     const task: SurvivalTask = {
       id: makeId("tsk"),
       title: taskTitle.trim(),
-      subject: taskSubject.trim() || "IB Subject",
+      subject: taskSubject.trim() || "General",
       category: taskCategory,
       dueDate: taskDueDate,
       estimatedMinutes: Math.max(15, taskMinutes),
@@ -576,7 +580,7 @@ export default function StudentWellbeingSystem() {
           <LiquidHeartBadge pulse={heartPulse} />
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-              TraceLearn Well-being &amp; IB Pacing
+              TraceLearn Well-being &amp; Study Pacing
             </p>
             <h2 className="mt-0.5 text-xl font-bold text-slate-900">
               Student Well-being &amp; Emotional Intelligence System
@@ -605,7 +609,7 @@ export default function StudentWellbeingSystem() {
             {searchOpen && (
               <input
                 type="search"
-                aria-label="Filter journal entries and IB tasks"
+                aria-label="Filter journal entries and study tasks"
                 placeholder="Subject, IA/EE, or note..."
                 value={filterQuery}
                 onChange={(e) => setFilterQuery(e.target.value)}
@@ -672,7 +676,7 @@ export default function StudentWellbeingSystem() {
               </VelocityTiltCard>
 
               <VelocityTiltCard className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <h3 className="text-sm font-semibold text-slate-900">IB Workload &amp; Milestones</h3>
+                <h3 className="text-sm font-semibold text-slate-900">Workload &amp; Milestones</h3>
                 {state.tasks.length > 0 ? (
                   <div className="mt-2 space-y-2 text-xs text-slate-700">
                     <p>
@@ -692,8 +696,8 @@ export default function StudentWellbeingSystem() {
                   </div>
                 ) : (
                   <p className="mt-2 text-xs text-slate-600">
-                    No IB tasks added yet. Add IAs, EE, TOK, CAS, assignments, tests, or exams in IB
-                    Survival Mode.
+                    No tasks added yet. Add projects, essays, assignments, tests, or exams in Survival
+                    Mode.
                   </p>
                 )}
               </VelocityTiltCard>
@@ -843,7 +847,7 @@ export default function StudentWellbeingSystem() {
                   Subject / Module
                   <input
                     type="text"
-                    placeholder="e.g., IB Chemistry HL, TOK Exhibition, Math AA"
+                    placeholder="e.g., Chemistry test, class project, essay draft"
                     value={reflectionSubject}
                     onChange={(e) => setReflectionSubject(e.target.value)}
                     className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
@@ -982,10 +986,10 @@ export default function StudentWellbeingSystem() {
                 />
                 <select
                   value={sessionCategory}
-                  onChange={(e) => setSessionCategory(e.target.value as IbCategory)}
+                  onChange={(e) => setSessionCategory(e.target.value as WorkCategory)}
                   className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 >
-                  {IB_CATEGORIES.map((cat) => (
+                  {WORK_CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
                       {cat}
                     </option>
@@ -1115,15 +1119,15 @@ export default function StudentWellbeingSystem() {
             <div className="mt-5 grid gap-6 lg:grid-cols-2">
               <form onSubmit={handleAddSurvivalTask} className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-slate-900">Add IB Workload Item</h3>
+                  <h3 className="text-sm font-semibold text-slate-900">Add Workload Item</h3>
                   <select
-                    aria-label="Filter IB category"
+                    aria-label="Filter task category"
                     value={filterCategory}
                     onChange={(e) => setFilterCategory(e.target.value)}
                     className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-700"
                   >
-                    <option value="ALL">All IB categories</option>
-                    {IB_CATEGORIES.map((cat) => (
+                    <option value="ALL">All categories</option>
+                    {WORK_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
                         {cat}
                       </option>
@@ -1142,10 +1146,10 @@ export default function StudentWellbeingSystem() {
                   />
                   <select
                     value={taskCategory}
-                    onChange={(e) => setTaskCategory(e.target.value as IbCategory)}
+                    onChange={(e) => setTaskCategory(e.target.value as WorkCategory)}
                     className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
                   >
-                    {IB_CATEGORIES.map((cat) => (
+                    {WORK_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
                         {cat}
                       </option>
@@ -1153,7 +1157,7 @@ export default function StudentWellbeingSystem() {
                   </select>
                   <input
                     type="text"
-                    placeholder="Subject (e.g., Physics HL, History)"
+                    placeholder="Subject (e.g., Physics, History)"
                     value={taskSubject}
                     onChange={(e) => setTaskSubject(e.target.value)}
                     className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
@@ -1193,7 +1197,7 @@ export default function StudentWellbeingSystem() {
                   type="submit"
                   className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
                 >
-                  Add to IB Survival Plan
+                  Add to Survival Plan
                 </MagneticButton>
               </form>
 
@@ -1277,8 +1281,8 @@ export default function StudentWellbeingSystem() {
                     ) : (
                       <p className="text-xs text-slate-500">
                         {filterQuery || filterCategory !== "ALL"
-                          ? "No IB items match your current filter."
-                          : "No IB workload items added yet."}
+                          ? "No items match your current filter."
+                          : "No workload items added yet."}
                       </p>
                     )}
                   </div>

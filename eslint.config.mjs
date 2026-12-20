@@ -12,6 +12,13 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Leftover build folders, archives and editor backups are not source files.
+    ".next*/**",
+    ".next_old*/**",
+    ".vercel/**",
+    ".freebuff/**",
+    "*.zip",
+    "*.backup",
   ]),
 ]);
 

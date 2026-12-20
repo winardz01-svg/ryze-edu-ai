@@ -2,6 +2,7 @@
 
 import { CouncilStatus, startCouncil, type CouncilState } from "@/components/CouncilStatus";
 import { packToMarkdown } from "@/lib/exportMarkdown";
+import { requestStudyPack } from "@/lib/client/studyRequests";
 
 import StudentWellbeingSystem from "@/components/StudentWellbeingSystem";
 
@@ -233,6 +234,11 @@ function makeKey(topic: string, label: string): string {
 
 function makeId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+// Kept outside the component so React's purity lint accepts the call in event handlers.
+function nowMs(): number {
+  return Date.now();
 }
 
 function readStorage(key: string): unknown {
@@ -881,11 +887,6 @@ function QuizView({ questions, adaptive }: { questions: QuizQuestion[]; adaptive
   );
 }
 
-function copyPackMarkdown(currentPack: StudyPack, titleText: string) {
-  const md = packToMarkdown(currentPack, titleText);
-  return navigator.clipboard.writeText(md);
-}
-
 function downloadPackMarkdown(currentPack: StudyPack, titleText: string) {
   const md = packToMarkdown(currentPack, titleText);
   const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
@@ -1087,12 +1088,10 @@ function ProgressPanel({ progress, onReset }: { progress: Progress; onReset: () 
 function HistoryDrawer({
   sessions,
   onOpen,
-  onDelete,
   onClear,
 }: {
   sessions: Session[];
   onOpen: (session: Session) => void;
-  onDelete: (id: string) => void;
   onClear: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -1219,9 +1218,9 @@ const FEATURES = [
 ];
 
 const BENTO_AGENTS = [
-  { icon: BookOpen, name: "Summarizer", model: "gemma-4-31b-it", text: "Extracts the key concepts into a 5-bullet study summary.", color: "border-l-violet-600" },
-  { icon: MessageCircleQuestion, name: "Socratic Tutor", model: "nemotron-3-ultra", text: "Three step-by-step questions — hints stay hidden until you ask.", color: "border-l-fuchsia-500" },
-  { icon: ListChecks, name: "Quiz Master", model: "gemma-4-26b-a4b", text: "Three multiple-choice questions with explanations.", color: "border-l-cyan-400" },
+  { icon: BookOpen, name: "Summarizer", model: "gemma-4-31b-it:free", text: "Extracts the key concepts into a 5-bullet study summary.", color: "border-l-violet-600" },
+  { icon: MessageCircleQuestion, name: "Socratic Tutor", model: "nemotron-3.5-lightning:free", text: "Three step-by-step questions — hints stay hidden until you ask.", color: "border-l-fuchsia-500" },
+  { icon: ListChecks, name: "Quiz Master", model: "gemma-4-31b-it:free", text: "Three multiple-choice questions with explanations.", color: "border-l-cyan-400" },
   { icon: Lightbulb, name: "Analogy", model: "openrouter/free", text: "The hardest concept, explained with a pop-culture analogy.", color: "border-l-amber-400" },
 ];
 
@@ -1291,7 +1290,6 @@ export default function Home() {
   const [pack, setPack] = useState<StudyPack | null>(null);
   const [packId, setPackId] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [copiedMd, setCopiedMd] = useState(false);
   const [showTop, setShowTop] = useState(false);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [council, setCouncil] = useState<CouncilState>(startCouncil);
@@ -1302,7 +1300,7 @@ export default function Home() {
   const [progress, setProgress] = useState<Progress>(EMPTY_PROGRESS);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [hydrated, setHydrated] = useState(false);
-  // What the student is studying (IB subject, SL/HL, topic). Sent with every request so the council can tailor itself.
+  // What the student is studying (subject, level, topic). Sent with every request so the council can tailor itself.
   const [context, setContext] = useStoredContext();
   // The context the CURRENT pack was made with, so follow-up diagnoses use the same one.
   const [packContext, setPackContext] = useState<LearningContext | undefined>(undefined);
@@ -1365,7 +1363,7 @@ export default function Home() {
     if (loading || trimmed.length < 3) return;
 
     const requestContext = toRequestContext(context);
-    const startedAt = Date.now();
+    const startedAt = nowMs();
     setCouncil(startCouncil());
     setMaterial(text);
     setLoading(true);
@@ -1373,19 +1371,10 @@ export default function Home() {
     setPack(null);
 
     try {
-      const response = await fetch("/api/study", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode: "study", material: text, context: requestContext }),
+      // Four separate requests: each agent reports as it finishes and a slow one cannot block the rest.
+      const data = await requestStudyPack(text, requestContext, (agent, outcome) => {
+        setCouncil((prev) => ({ ...prev, [agent]: { state: outcome.state, ms: outcome.ms } }));
       });
-      const data: unknown = await response.json().catch(() => null);
-      if (!response.ok || !data) {
-        throw new Error(
-          isRecord(data) && typeof data.error === "string"
-            ? data.error
-            : "The server did not respond properly. Try again.",
-        );
-      }
       if (!isStudyPack(data)) throw new Error("The server sent an unexpected response. Try again.");
 
       // The student's own topic text stays the same between runs, so progress is not split by the AI's changing title.
@@ -1395,13 +1384,6 @@ export default function Home() {
       setPackMaterial(text);
       setPackContext(requestContext);
       setTopic(title);
-      const elapsed = Math.max(1, Date.now() - startedAt);
-      setCouncil({
-        summary: data.summary.ok ? { state: "done", ms: elapsed } : { state: "failed", ms: elapsed },
-        tutor: data.tutor.ok ? { state: "done", ms: elapsed } : { state: "failed", ms: elapsed },
-        quiz: data.quiz.ok ? { state: "done", ms: elapsed } : { state: "failed", ms: elapsed },
-        analogy: data.analogy.ok ? { state: "done", ms: elapsed } : { state: "failed", ms: elapsed },
-      });
       setPackId((n) => n + 1);
       setSessions((prev) =>
         [{ id: makeId(), createdAt: Date.now(), material: text, topic: title, pack: data }, ...prev].slice(
@@ -1410,7 +1392,7 @@ export default function Home() {
         ),
       );
     } catch (err) {
-      const elapsed = Math.max(1, Date.now() - startedAt);
+      const elapsed = Math.max(1, nowMs() - startedAt);
       setCouncil({
         summary: { state: "failed", ms: elapsed },
         tutor: { state: "failed", ms: elapsed },
@@ -1612,13 +1594,13 @@ export default function Home() {
             <div aria-hidden className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-cyan-300/20 blur-3xl" />
             <div className="relative z-10 max-w-2xl">
               <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-violet-100">
-                <Sparkles className="h-3.5 w-3.5" /> YOUR IB LEARNING SPACE
+                <Sparkles className="h-3.5 w-3.5" /> YOUR LEARNING SPACE
               </span>
               <h1 className="mt-5 text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
                 Welcome to <span className="bg-gradient-to-r from-violet-200 via-fuchsia-200 to-cyan-200 bg-clip-text text-transparent">TraceLearn.</span>
               </h1>
               <p className="mt-4 max-w-xl text-base leading-relaxed text-violet-100 sm:text-lg">
-                Understand what you know, uncover what you don't, and make your next study session count — without making your whole life about studying.
+                Understand what you know, uncover what you don&apos;t, and make your next study session count — without making your whole life about studying.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <button type="button" onClick={() => goTo("study")} className={`inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-bold text-slate-950 shadow-lg transition hover:-translate-y-0.5 hover:bg-violet-100 ${FOCUS}`}>
@@ -1679,7 +1661,7 @@ export default function Home() {
             <div className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-cyan-50 p-5 shadow-lg">
               <span className="inline-flex rounded-xl bg-white p-2 text-emerald-700 shadow-sm"><Heart className="h-5 w-5" /></span>
               <p className="mt-4 text-xs font-bold uppercase tracking-wider text-emerald-800">A gentle reminder</p>
-              <h2 className="mt-1 text-xl font-bold text-slate-900">Progress isn't measured by hours alone.</h2>
+              <h2 className="mt-1 text-xl font-bold text-slate-900">Progress isn&apos;t measured by hours alone.</h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-700">A focused session, a corrected misconception, or taking a needed break can all be meaningful steps. Make a plan that works with your day, not against it.</p>
               <button type="button" onClick={() => goTo("how")} className={`mt-4 inline-flex items-center gap-2 text-sm font-bold text-emerald-900 hover:text-emerald-700 ${FOCUS}`}>Explore how TraceLearn works <ArrowRight className="h-4 w-4" /></button>
             </div>
@@ -1780,8 +1762,7 @@ export default function Home() {
             </div>
           </form>
 
-          <HistoryDrawer sessions={sessions} onOpen={openSession} onDelete={(id: string) => setSessions((prev) => prev.filter((item) => item.id !== id))}
-            onClear={() => setConfirmClearAll(true)} />
+          <HistoryDrawer sessions={sessions} onOpen={openSession} onClear={() => setConfirmClearAll(true)} />
 
           {error && (
             <p
@@ -1792,12 +1773,7 @@ export default function Home() {
             </p>
           )}
 
-          {loading && (
-            <p role="status" className="mt-5 flex items-center justify-center gap-2 text-sm font-medium text-slate-700">
-              <Loader2 className="h-4 w-4 animate-spin text-violet-700" />
-              4 agents working in parallel — free models can take up to a minute.
-            </p>
-          )}
+          {loading && <CouncilStatus council={council} />}
 
           {pack && (
             <div id="results" className="mt-8 scroll-mt-24">
@@ -1864,7 +1840,7 @@ export default function Home() {
         {/* PROGRESS view */}
         {/* WELL-BEING view */}
         <div hidden={view !== "wellbeing"} className="view-enter pt-10">
-          <ViewHeading id="wellbeing" title="Well-being & IB Pacing" sub="Optional check-ins, private reflections, sustainable study sessions, and IB Survival Mode." />
+          <ViewHeading id="wellbeing" title="Well-being & Study Pacing" sub="Optional check-ins, private reflections, sustainable study sessions, and Survival Mode." />
           <StudentWellbeingSystem />
         </div>
 
@@ -1963,7 +1939,7 @@ export default function Home() {
           </div>
         </div>
         <p className="pb-6 text-center text-xs text-slate-600">
-          Notes you paste are sent to third-party AI models via OpenRouter. AI can make mistakes. Not affiliated with or endorsed by the International Baccalaureate.
+          Notes you paste are sent to third-party AI models via OpenRouter. AI can make mistakes. Built for Diploma Engineers and NextGen Innovators.
         </p>
       </footer>
       {showTop && (

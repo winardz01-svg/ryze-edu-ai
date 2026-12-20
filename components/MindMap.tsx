@@ -2,25 +2,25 @@
 
 import { useEffect, useState } from "react";
 
-export interface IBSubtopic {
+export interface MindMapSubtopic {
   label: string;
   details: string[];
 }
 
-export interface IBBranch {
+export interface MindMapBranch {
   label: string;
   color: "violet" | "emerald" | "sky" | "amber" | "rose";
-  subtopics: IBSubtopic[];
+  subtopics: MindMapSubtopic[];
 }
 
-export interface IBMindMap {
+export interface MindMapData {
   center: string;
-  ibFocus?: string;
-  branches: IBBranch[];
+  examFocus?: string;
+  branches: MindMapBranch[];
 }
 
 const PALETTE: Record<
-  IBBranch["color"],
+  MindMapBranch["color"],
   { hub: string; sub: string; leaf: string; stroke: string; badge: string }
 > = {
   violet: {
@@ -89,8 +89,8 @@ export function MindMap({
   material?: string;
   apiKey?: string;
 }) {
-  const [mapData, setMapData] = useState<IBMindMap | null>(null);
-  const [history, setHistory] = useState<IBMindMap[]>([]);
+  const [mapData, setMapData] = useState<MindMapData | null>(null);
+  const [history, setHistory] = useState<MindMapData[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -98,7 +98,7 @@ export function MindMap({
     branch: string;
     subtopic?: string;
     text: string;
-    color: IBBranch["color"];
+    color: MindMapBranch["color"];
   } | null>(null);
 
   async function fetchMindMap(expandBranch?: string) {
@@ -118,7 +118,7 @@ export function MindMap({
       });
       const json = await res.json();
       if (!json.ok) {
-        setError(json.error || "Could not generate IB mind map.");
+        setError(json.error || "Could not generate mind map.");
       } else {
         if (expandBranch && mapData) {
           setHistory((prev) => [...prev, mapData]);
@@ -147,9 +147,9 @@ export function MindMap({
     return (
       <div className="flex flex-col items-center justify-center rounded-2xl border border-violet-200 bg-violet-50/40 px-6 py-14 text-center">
         <div className="mb-3 h-8 w-8 animate-spin rounded-full border-4 border-violet-200 border-t-violet-700" />
-        <p className="font-semibold text-slate-900">Building IB Syllabus Concept Map…</p>
+        <p className="font-semibold text-slate-900">Building Concept Map…</p>
         <p className="mt-1 max-w-md text-xs text-slate-600">
-          Expanding beyond the 5-point summary into mechanisms, key terminology, and HL/SL connections.
+          Expanding beyond the 5-point summary into mechanisms, key terminology, and deeper connections.
         </p>
       </div>
     );
@@ -158,7 +158,7 @@ export function MindMap({
   if (error || !mapData) {
     return (
       <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-5 text-sm text-rose-900">
-        <p className="font-semibold">Could not generate the IB Mind Map</p>
+        <p className="font-semibold">Could not generate the Mind Map</p>
         <p className="mt-1 text-xs text-rose-700">{error ?? "No data returned."}</p>
         <button
           type="button"
@@ -183,10 +183,10 @@ export function MindMap({
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
         <div className="flex items-center gap-2">
           <span className="rounded-md bg-slate-900 px-2 py-0.5 font-bold uppercase tracking-wider text-white">
-            IB Map
+            Mind Map
           </span>
           <span className="text-slate-700">
-            {mapData.ibFocus || "Click any node to inspect details or deep-dive expand a branch."}
+            {mapData.examFocus || "Click any node to inspect details or deep-dive expand a branch."}
           </span>
         </div>
 
@@ -239,7 +239,7 @@ export function MindMap({
             viewBox={`0 0 ${width} ${height}`}
             className="h-auto w-full select-none"
             role="img"
-            aria-label={`IB Mind map for ${mapData.center}`}
+            aria-label={`Mind map for ${mapData.center}`}
           >
             {/* Branches, Subtopics, and Leaf Nodes */}
             {branches.map((branch, bIdx) => {
@@ -391,7 +391,7 @@ export function MindMap({
                     onClick={() =>
                       setSelectedNode({
                         branch: branch.label,
-                        text: `Main IB Pillar: ${branch.label} (${branch.subtopics.map((s) => s.label).join(", ")})`,
+                        text: `Main Pillar: ${branch.label} (${branch.subtopics.map((s) => s.label).join(", ")})`,
                         color: branch.color,
                       })
                     }
@@ -487,7 +487,7 @@ export function MindMap({
           </>
         ) : (
           <p className="text-xs text-slate-600">
-            Click any colored hub, sub-topic, or leaf node to inspect its full IB detail and unlock{" "}
+            Click any colored hub, sub-topic, or leaf node to inspect its full detail and unlock{" "}
             <span className="font-semibold text-slate-900">Expand Deeper</span> on that branch.
           </p>
         )}

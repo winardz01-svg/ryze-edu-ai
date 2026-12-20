@@ -1,13 +1,13 @@
 /**
- * IB command terms, used to steer question style and depth.
+ * Exam command terms, used to steer question style and depth.
  *
- * IMPORTANT: the meanings below are our own short paraphrases, not the IB's official wording,
+ * IMPORTANT: the meanings below are our own short paraphrases, not official exam-board wording,
  * and the exact list and definitions differ between subjects and syllabus versions. Check the
  * terms against the current subject guide before showing them to students as official.
  *
  * `depth` is our own 3-step scale for choosing which terms to mention in a prompt:
  *   1 = recall, 2 = describe / apply, 3 = reason / evaluate.
- * It is NOT an official IB assessment-objective level.
+ * It is NOT an official assessment-objective level.
  */
 
 export type Depth = 1 | 2 | 3;
@@ -61,7 +61,7 @@ const BY_LENGTH = [...COMMAND_TERMS].sort((a, b) => b.term.length - a.term.lengt
 
 /**
  * Finds the command term a question starts with, or null. Leading numbering such as "1." is ignored.
- * Only looks at the start of the question, which is where IB questions put the term.
+ * Only looks at the start of the question, which is where exam questions put the term.
  */
 export function detectCommandTerm(question: string): CommandTerm | null {
   const text = question.replace(/^[^\p{L}]+/u, "").toLowerCase();
