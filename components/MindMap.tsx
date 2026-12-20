@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Loader from "@/components/kokonutui/loader";
+
+const FOCUS =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2";
 
 export interface MindMapSubtopic {
   label: string;
@@ -145,25 +149,30 @@ export function MindMap({
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-violet-200 bg-violet-50/40 px-6 py-14 text-center">
-        <div className="mb-3 h-8 w-8 animate-spin rounded-full border-4 border-violet-200 border-t-violet-700" />
-        <p className="font-semibold text-slate-900">Building Concept Map…</p>
-        <p className="mt-1 max-w-md text-xs text-slate-600">
-          Expanding beyond the 5-point summary into mechanisms, key terminology, and deeper connections.
-        </p>
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex flex-col items-center justify-center rounded-2xl border border-violet-200/70 bg-gradient-to-br from-violet-50/70 via-white to-fuchsia-50/60 px-6 py-8 text-center"
+      >
+        <Loader
+          size="md"
+          title="Building your concept map"
+          subtitle="Expanding beyond the summary into mechanisms, key terms, and deeper connections."
+          className="py-2 text-violet-700"
+        />
       </div>
     );
   }
 
   if (error || !mapData) {
     return (
-      <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-5 text-sm text-rose-900">
+      <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50/70 p-5 text-sm text-rose-900">
         <p className="font-semibold">Could not generate the Mind Map</p>
         <p className="mt-1 text-xs text-rose-700">{error ?? "No data returned."}</p>
         <button
           type="button"
           onClick={() => void fetchMindMap()}
-          className="mt-3 rounded-full bg-slate-900 px-4 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+          className={`mt-3 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-violet-800 ${FOCUS}`}
         >
           Retry Mind Map
         </button>
@@ -180,17 +189,17 @@ export function MindMap({
   return (
     <div className="space-y-4">
       {/* Top toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
-        <div className="flex items-center gap-2">
-          <span className="rounded-md bg-slate-900 px-2 py-0.5 font-bold uppercase tracking-wider text-white">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/85 px-3.5 py-3 text-xs shadow-sm backdrop-blur">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="shrink-0 rounded-lg bg-gradient-to-r from-violet-700 to-fuchsia-600 px-2.5 py-1 font-bold uppercase tracking-wider text-white shadow-sm">
             Mind Map
           </span>
-          <span className="text-slate-700">
-            {mapData.examFocus || "Click any node to inspect details or deep-dive expand a branch."}
+          <span className="min-w-0 leading-relaxed text-slate-600">
+            {mapData.examFocus || "Click any node to inspect details or expand a branch deeper."}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {history.length > 0 && (
             <button
               type="button"
@@ -200,15 +209,16 @@ export function MindMap({
                 setMapData(prev);
                 setSelectedNode(null);
               }}
-              className="rounded-full border border-slate-300 bg-white px-3 py-1 font-semibold text-slate-700 hover:bg-slate-100"
+              className={`min-h-8 rounded-full border border-slate-200 bg-white px-3 py-1 font-semibold text-slate-700 transition hover:bg-slate-50 ${FOCUS}`}
             >
               ← Back to Overview
             </button>
           )}
           <button
             type="button"
+            aria-label="Zoom out"
             onClick={() => setZoom((z) => Math.max(0.75, +(z - 0.15).toFixed(2)))}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-100"
+            className={`min-h-8 min-w-8 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700 transition hover:bg-violet-50 ${FOCUS}`}
             title="Zoom out"
           >
             −
@@ -216,8 +226,9 @@ export function MindMap({
           <span className="w-11 text-center font-mono text-slate-600">{Math.round(zoom * 100)}%</span>
           <button
             type="button"
+            aria-label="Zoom in"
             onClick={() => setZoom((z) => Math.min(1.5, +(z + 0.15).toFixed(2)))}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-bold text-slate-700 hover:bg-slate-100"
+            className={`min-h-8 min-w-8 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700 transition hover:bg-violet-50 ${FOCUS}`}
             title="Zoom in"
           >
             +
@@ -225,7 +236,7 @@ export function MindMap({
           <button
             type="button"
             onClick={() => void fetchMindMap()}
-            className="ml-1 rounded-full bg-violet-700 px-3 py-1 font-semibold text-white hover:bg-violet-600"
+            className={`ml-1 min-h-8 rounded-full bg-violet-700 px-3.5 py-1.5 font-semibold text-white shadow-sm transition hover:bg-violet-600 ${FOCUS}`}
           >
             Regenerate
           </button>
@@ -233,7 +244,7 @@ export function MindMap({
       </div>
 
       {/* Multi-level radial spider canvas */}
-      <div className="overflow-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-inner">
+      <div className="overflow-auto rounded-2xl border border-slate-200/80 bg-white p-2 shadow-inner">
         <div style={{ width: `${width * zoom}px`, minWidth: "100%" }}>
           <svg
             viewBox={`0 0 ${width} ${height}`}
@@ -314,7 +325,7 @@ export function MindMap({
                                     color: branch.color,
                                   })
                                 }
-                                className="cursor-pointer"
+                                className="cursor-pointer transition-opacity hover:opacity-90"
                               >
                                 <rect
                                   x={-76}
@@ -355,7 +366,7 @@ export function MindMap({
                               color: branch.color,
                             })
                           }
-                          className="cursor-pointer"
+                          className="cursor-pointer transition-opacity hover:opacity-90"
                         >
                           <rect
                             x={-68}
@@ -395,7 +406,7 @@ export function MindMap({
                         color: branch.color,
                       })
                     }
-                    className="cursor-pointer"
+                    className="cursor-pointer transition-opacity hover:opacity-90"
                   >
                     <rect
                       x={-78}
@@ -456,7 +467,7 @@ export function MindMap({
       </div>
 
       {/* Interactive Inspector & Deep-Dive Expand Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/85 p-4 text-sm shadow-sm">
         {selectedNode ? (
           <>
             <div className="space-y-1">
@@ -480,7 +491,7 @@ export function MindMap({
               onClick={() =>
                 void fetchMindMap(selectedNode.subtopic || selectedNode.branch)
               }
-              className="shrink-0 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-700"
+              className={`shrink-0 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-violet-700 ${FOCUS}`}
             >
               Expand “{selectedNode.subtopic || selectedNode.branch}” Deeper →
             </button>

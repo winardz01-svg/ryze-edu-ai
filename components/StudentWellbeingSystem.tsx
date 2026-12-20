@@ -565,7 +565,7 @@ export default function StudentWellbeingSystem() {
   ).padStart(2, "0")}`;
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+    <section className="rounded-3xl border border-slate-200/70 bg-white/85 p-5 shadow-xl shadow-slate-900/[0.04] backdrop-blur-xl sm:p-6">
       <style>{`
         @keyframes liquid-heart-morph {
           0% { transform: scale(1) rotate(0deg); border-radius: 9999px; }
@@ -610,7 +610,7 @@ export default function StudentWellbeingSystem() {
               <input
                 type="search"
                 aria-label="Filter journal entries and study tasks"
-                placeholder="Subject, IA/EE, or note..."
+                placeholder="Subject, task, or note..."
                 value={filterQuery}
                 onChange={(e) => setFilterQuery(e.target.value)}
                 className="ml-1 w-40 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-800 outline-none focus:w-52 focus:border-indigo-500 transition-all duration-200"

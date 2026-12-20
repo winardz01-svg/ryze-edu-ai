@@ -1,6 +1,10 @@
 "use client";
 
 import { CouncilStatus, startCouncil, type CouncilState } from "@/components/CouncilStatus";
+import BlurText from "@/components/BlurText";
+import CountUp from "@/components/CountUp";
+import GradientText from "@/components/GradientText";
+import { AGENTS, getAgent, type AgentId } from "@/components/agentMeta";
 import { packToMarkdown } from "@/lib/exportMarkdown";
 import { requestStudyPack } from "@/lib/client/studyRequests";
 
@@ -61,26 +65,9 @@ const DOT_GRID = {
   backgroundSize: "22px 22px",
 };
 
-const GLASS = "border border-black/10 bg-white/60 backdrop-blur-md ring-1 ring-white/60";
+const GLASS = "border border-slate-200/70 bg-white/75 backdrop-blur-xl ring-1 ring-white/70";
 const FOCUS =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600";
-
-const AGENTS = [
-  { id: "summary", label: "Summarizer", icon: BookOpen },
-  { id: "tutor", label: "Socratic Tutor", icon: MessageCircleQuestion },
-  { id: "quiz", label: "Quiz Master", icon: ListChecks },
-  { id: "analogy", label: "Analogy", icon: Lightbulb },
-] as const;
-
-type AgentId = (typeof AGENTS)[number]["id"];
-
-// Full class strings so Tailwind can see them.
-const STRIPE: Record<AgentId, string> = {
-  summary: "border-l-violet-600",
-  tutor: "border-l-fuchsia-500",
-  quiz: "border-l-cyan-400",
-  analogy: "border-l-amber-400",
-};
 
 const PRESETS = [
   { label: "Newton's laws of motion", text: "Newton's laws of motion — inertia, F = ma, and action–reaction pairs" },
@@ -400,8 +387,8 @@ function OptionButton({
   const look = {
     correct: "border-emerald-500 bg-emerald-50",
     wrong: "border-rose-500 bg-rose-50",
-    dim: "border-black/10 opacity-60",
-    idle: "border-black/10 hover:-translate-y-0.5 hover:border-violet-600 hover:bg-violet-50 hover:shadow-lg",
+    dim: "border-slate-200/80 opacity-60",
+    idle: "border-slate-200/80 hover:-translate-y-0.5 hover:border-violet-600 hover:bg-violet-50 hover:shadow-lg",
   }[state];
 
   return (
@@ -438,7 +425,7 @@ function ConfidencePicker({
           aria-pressed={value === key}
           onClick={() => onChange(value === key ? undefined : key)}
           className={`rounded-full px-3 py-1 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS} ${
-            value === key ? "bg-black text-white" : "bg-slate-100 text-slate-800 hover:bg-slate-200"
+            value === key ? "bg-slate-950 text-white" : "bg-slate-100 text-slate-800 hover:bg-slate-200"
           }`}
         >
           {CONFIDENCE_LABEL[key]}
@@ -477,7 +464,7 @@ function ReasonBox({
         onChange={(e: { target: { value: string } }) => setText(e.target.value)}
         rows={2}
         placeholder={placeholder}
-        className={`w-full rounded-xl border border-black/10 bg-slate-50 p-3 text-sm outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-200 ${FOCUS}`}
+        className={`w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-relaxed outline-none transition hover:border-violet-300 focus:border-violet-600 focus:ring-4 focus:ring-violet-100 ${FOCUS}`}
       />
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <button
@@ -487,7 +474,7 @@ function ReasonBox({
             onSubmit(text.trim());
             setText("");
           }}
-          className={`group flex items-center gap-2 rounded-xl bg-black px-4 py-2 text-sm font-semibold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-violet-900 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
+          className={`group flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-violet-900 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Target className="h-4 w-4" />}
           {submitLabel}
@@ -497,7 +484,7 @@ function ReasonBox({
             type="button"
             disabled={busy}
             onClick={onGuess}
-            className={`rounded-xl border border-black/10 bg-white px-3 py-2 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-50 ${FOCUS}`}
+            className={`rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-50 ${FOCUS}`}
           >
             I just guessed
           </button>
@@ -526,7 +513,7 @@ function FollowUp({
   }
 
   return (
-    <div className="mt-4 rounded-2xl border border-l-4 border-black/10 border-l-violet-600 bg-white p-4 shadow-lg">
+    <div className="mt-4 rounded-2xl border border-l-4 border-slate-200/80 border-l-violet-600 bg-white p-4 shadow-sm sm:p-5">
       <p className="inline-block rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-violet-800">
         🎯 Targeted follow-up
       </p>
@@ -611,7 +598,7 @@ function DiagnosisCard({
         : { cls: "bg-amber-100 text-amber-900", text: "🤔 Insufficient evidence — explain your step" };
 
   return (
-    <div className="mt-4 rounded-2xl border border-l-4 border-black/10 border-l-fuchsia-500 bg-white/80 p-4 shadow-lg">
+    <div className="mt-4 rounded-2xl border border-l-4 border-slate-200/80 border-l-fuchsia-500 bg-white/85 p-4 shadow-sm sm:p-5">
       <div className="flex flex-wrap items-center gap-2">
         <span className={`rounded-full px-3 py-1 text-xs font-bold ${badge.cls}`}>{badge.text}</span>
         <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
@@ -634,7 +621,7 @@ function DiagnosisCard({
         )}
 
       {d.diagnosisStatus === "misconception_detected" && d.socraticPrompt && onRethink && (
-        <div className="mt-4 rounded-2xl border border-l-4 border-black/10 border-l-amber-400 bg-amber-50 p-4">
+        <div className="mt-4 rounded-2xl border border-l-4 border-slate-200/80 border-l-amber-400 bg-amber-50 p-4">
           <p className="text-xs font-bold uppercase tracking-wide text-amber-900">🧭 Think about this first</p>
           <p className="mt-1 font-semibold leading-relaxed text-amber-950">{d.socraticPrompt}</p>
           <ReasonBox
@@ -698,7 +685,7 @@ function TutorItem({
   }
 
   return (
-    <li className="rounded-2xl border border-l-4 border-black/10 border-l-fuchsia-500 bg-white p-4 shadow-lg">
+    <li className="rounded-2xl border border-l-4 border-slate-200/80 border-l-fuchsia-500 bg-white p-4 shadow-sm sm:p-5">
       <p className="mb-1 inline-block rounded-full bg-fuchsia-100 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-fuchsia-800">
         Step {index + 1}
       </p>
@@ -709,7 +696,7 @@ function TutorItem({
         onChange={(e: { target: { value: string } }) => setText(e.target.value)}
         placeholder="Try it yourself first — explain your thinking, then check it 👀"
         rows={3}
-        className={`mt-3 w-full rounded-xl border border-black/10 bg-slate-50 p-3 text-sm outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-200 ${FOCUS}`}
+        className={`mt-3 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-relaxed outline-none transition hover:border-violet-300 focus:border-violet-600 focus:ring-4 focus:ring-violet-100 ${FOCUS}`}
       />
       <div className="mt-3">
         <ConfidencePicker value={confidence} onChange={setConfidence} disabled={busy} />
@@ -719,7 +706,7 @@ function TutorItem({
           type="button"
           disabled={busy || !text.trim()}
           onClick={() => check(text.trim())}
-          className={`group flex items-center gap-2 rounded-xl bg-black px-4 py-2 text-sm font-semibold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-violet-900 hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
+          className={`group flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-violet-900 hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Target className="h-4 w-4" />}
           {busy ? "Checking…" : "Check my reasoning"}
@@ -798,7 +785,7 @@ function QuizItem({
   }
 
   return (
-    <fieldset className="rounded-2xl border border-l-4 border-black/10 border-l-cyan-400 bg-white p-4 shadow-lg">
+    <fieldset className="rounded-2xl border border-l-4 border-slate-200/80 border-l-cyan-500 bg-white p-4 shadow-sm sm:p-5">
       <legend className="px-1 font-semibold">
         {index + 1}. {q.question}
       </legend>
@@ -903,12 +890,12 @@ function AgentPanel({ id, pack, adaptive }: { id: AgentId; pack: StudyPack; adap
 
   if (!result.ok) {
     return (
-      <div role="alert" className="flex gap-3 rounded-2xl bg-rose-50 p-4 text-rose-900">
+      <div role="alert" className="flex gap-3 rounded-2xl border border-rose-200/80 bg-rose-50/80 p-4 text-rose-900 sm:p-5">
         <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
         <div>
           <p className="font-semibold">This agent could not finish.</p>
-          <p className="mt-1 text-sm">{result.error}</p>
-          <p className="mt-1 text-xs opacity-80">Generate again to retry.</p>
+          <p className="mt-1 text-sm leading-relaxed">{result.error}</p>
+          <p className="mt-1.5 text-xs opacity-80">Generate again to retry this agent.</p>
         </div>
       </div>
     );
@@ -922,8 +909,11 @@ function AgentPanel({ id, pack, adaptive }: { id: AgentId; pack: StudyPack; adap
       {id === "analogy" && pack.analogy.ok && (
         <p className="whitespace-pre-wrap leading-relaxed text-slate-800">{pack.analogy.data}</p>
       )}
-      <p className="mt-6 border-t border-black/10 pt-3 text-xs text-slate-600">
-        Answered by {result.model} — AI can be wrong, so check important facts against your notes.
+      <p className="mt-6 flex items-start gap-2 border-t border-slate-200/70 pt-4 text-xs leading-relaxed text-slate-500">
+        <span aria-hidden className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+        <span>
+          Answered by <span className="font-semibold text-slate-700">{result.model}</span> — AI can be wrong, so check important facts against your notes.
+        </span>
       </p>
     </>
   );
@@ -976,7 +966,7 @@ function ProgressPanel({ progress, onReset }: { progress: Progress; onReset: () 
   const topics = [...byTopic.values()].sort((a, b) => b.total - a.total);
 
   return (
-    <section aria-labelledby="progress-title" className={`${GLASS} overflow-hidden rounded-3xl shadow-2xl`}>
+    <section aria-labelledby="progress-title" className={`${GLASS} overflow-hidden rounded-3xl shadow-xl shadow-slate-900/[0.05]`}>
       <div aria-hidden className="h-1.5" style={{ backgroundImage: RAINBOW }} />
       <div className="p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -991,7 +981,7 @@ function ProgressPanel({ progress, onReset }: { progress: Progress; onReset: () 
               type="button"
               onClick={onReset}
               disabled={empty && progress.level === "medium"}
-              className={`flex items-center gap-1.5 rounded-xl border border-black/10 bg-white px-3 py-1.5 text-xs font-semibold shadow transition hover:-translate-y-0.5 hover:shadow-lg disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
+              className={`flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-semibold shadow transition hover:-translate-y-0.5 hover:shadow-lg disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
             >
               <Trash2 className="h-3.5 w-3.5" /> Reset
             </button>
@@ -1023,7 +1013,7 @@ function ProgressPanel({ progress, onReset }: { progress: Progress; onReset: () 
         )}
 
         {topics.length > 0 && (
-          <div className="mt-6 rounded-2xl border border-black/10 bg-white p-4 shadow-lg">
+          <div className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-lg">
             <h3 className="text-sm font-bold">By topic</h3>
             <ul className="mt-3 space-y-3">
               {topics.map((t) => (
@@ -1046,7 +1036,7 @@ function ProgressPanel({ progress, onReset }: { progress: Progress; onReset: () 
           </p>
         ) : (
           <div className="mt-6 grid gap-4 md:grid-cols-2">
-            <div className="rounded-2xl border border-l-4 border-black/10 border-l-rose-500 bg-white p-4 shadow-lg">
+            <div className="rounded-2xl border border-slate-200/80 border-l-4 border-l-rose-500 bg-white p-4 shadow-sm sm:p-5">
               <h3 className="text-sm font-bold">Still struggling with</h3>
               {open.length === 0 ? (
                 <p className="mt-2 text-sm text-slate-700">Nothing open — nice 🎉</p>
@@ -1066,7 +1056,7 @@ function ProgressPanel({ progress, onReset }: { progress: Progress; onReset: () 
                 </ul>
               )}
             </div>
-            <div className="rounded-2xl border border-l-4 border-black/10 border-l-emerald-500 bg-white p-4 shadow-lg">
+            <div className="rounded-2xl border border-slate-200/80 border-l-4 border-l-emerald-500 bg-white p-4 shadow-sm sm:p-5">
               <h3 className="text-sm font-bold">Improved after follow-up</h3>
               {improved.length === 0 ? (
                 <p className="mt-2 text-sm text-slate-700">Answer a targeted follow-up correctly to clear one.</p>
@@ -1117,7 +1107,7 @@ function HistoryDrawer({
       </button>
 
       {open && (
-        <div id="past-sessions" className="border-t border-black/10 p-4">
+        <div id="past-sessions" className="border-t border-slate-200/80 p-4">
           {sessions.length === 0 ? (
             <p className="text-sm text-slate-700">
               No sessions yet — generate a study pack and it will be saved here, in this browser only.
@@ -1130,7 +1120,7 @@ function HistoryDrawer({
                   return (
                     <li
                       key={s.id}
-                      className="group flex flex-wrap items-center justify-between gap-3 rounded-xl border border-black/10 bg-white p-3 shadow transition hover:-translate-y-0.5 hover:shadow-lg"
+                      className="group flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white p-3 shadow transition hover:-translate-y-0.5 hover:shadow-lg"
                     >
                       <div className="min-w-0">
                         <p className="truncate font-semibold">{s.topic}</p>
@@ -1141,7 +1131,7 @@ function HistoryDrawer({
                       <button
                         type="button"
                         onClick={() => onOpen(s)}
-                        className={`flex items-center gap-1.5 rounded-lg bg-black px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-violet-900 ${FOCUS}`}
+                        className={`flex items-center gap-1.5 rounded-lg bg-slate-950 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-violet-900 ${FOCUS}`}
                       >
                         Open <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
                       </button>
@@ -1165,13 +1155,18 @@ function HistoryDrawer({
 }
 
 function SectionLabel({ id }: { id: AgentId }) {
-  const agent = AGENTS.find((a) => a.id === id);
-  if (!agent) return null;
+  const agent = getAgent(id);
   const Icon = agent.icon;
   return (
-    <h3 className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-slate-700">
-      <Icon className="h-4 w-4" /> {agent.label}
-    </h3>
+    <div className="mb-4 flex items-center gap-3">
+      <span className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm ${agent.gradient}`}>
+        <Icon className="h-5 w-5" />
+      </span>
+      <span>
+        <span className="block text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">AI Council</span>
+        <h3 className="text-base font-bold tracking-tight text-slate-950">{agent.label}</h3>
+      </span>
+    </div>
   );
 }
 
@@ -1260,25 +1255,25 @@ function viewFromHash(hash: string): ViewId | null {
 function ViewHeading({ id, title, sub }: { id: ViewId; title: string; sub: string }) {
   return (
     <div className="mb-5">
-      <h2 id={`view-${id}-title`} tabIndex={-1} className="text-2xl font-bold tracking-tight outline-none">
+      <h2 id={`view-${id}-title`} tabIndex={-1} className="text-2xl font-bold tracking-tight text-slate-950 outline-none sm:text-3xl">
         {title}
       </h2>
-      <p className="mt-1 text-sm text-slate-700">{sub}</p>
+      <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600">{sub}</p>
     </div>
   );
 }
 
 function NeedPack({ what, onGo }: { what: string; onGo: () => void }) {
   return (
-    <div className={`${GLASS} rounded-3xl p-8 text-center shadow-2xl`}>
-      <p className="text-lg font-bold">No study pack yet</p>
-      <p className="mx-auto mt-1 max-w-md text-sm text-slate-700">
+    <div className={`${GLASS} rounded-3xl p-8 text-center shadow-xl shadow-slate-900/[0.04]`}>
+      <p className="text-lg font-bold text-slate-950">No study pack yet</p>
+      <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">
         Generate a study pack from your notes first — then {what} will appear here.
       </p>
       <button
         type="button"
         onClick={onGo}
-        className={`group mx-auto mt-5 flex items-center gap-2 rounded-2xl bg-black px-5 py-3 font-semibold text-white shadow-xl transition hover:-translate-y-0.5 hover:bg-violet-900 ${FOCUS}`}
+        className={`group mx-auto mt-5 flex items-center gap-2 rounded-2xl bg-slate-950 px-5 py-3 font-semibold text-white shadow-xl transition hover:-translate-y-0.5 hover:bg-violet-900 ${FOCUS}`}
       >
         Go to Study <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
       </button>
@@ -1343,6 +1338,15 @@ export default function Home() {
   useEffect(() => {
     document.title = `${VIEWS.find((v) => v.id === view)?.label ?? "Study"} · TraceLearn`;
   }, [view]);
+
+  useEffect(() => {
+    if (!confirmClearAll) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setConfirmClearAll(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [confirmClearAll]);
 
   function goTo(next: ViewId) {
     if (next === view) return;
@@ -1540,6 +1544,9 @@ export default function Home() {
     setProgress(EMPTY_PROGRESS);
   }
 
+  const quizAccuracy = pct(progress.quizCorrect, progress.quizAttempts);
+  const openGaps = progress.misconceptions.filter((item) => !item.resolved).length;
+
   return (
     <div className={`${font.className} relative isolate min-h-screen overflow-hidden bg-white text-black`}>
       {/* Atmosphere: dot grid + glowing orbs */}
@@ -1553,91 +1560,180 @@ export default function Home() {
       </div>
 
       {/* Nav */}
-      <header className="sticky top-3 z-20 mx-auto mt-3 max-w-5xl px-4">
+      <header className="sticky top-3 z-30 mx-auto mt-3 max-w-6xl px-4">
         <nav
           aria-label="Main"
-          className={`${GLASS} flex items-center justify-between rounded-2xl px-4 py-2.5 shadow-xl`}
+          className={`${GLASS} flex items-center justify-between gap-2 rounded-2xl px-3 py-2 shadow-lg shadow-slate-900/[0.06] sm:px-4`}
         >
           <button
             type="button"
             onClick={() => goTo("home")}
-            className={`flex shrink-0 items-center gap-2 font-bold ${FOCUS}`}
+            className={`flex shrink-0 items-center gap-2 rounded-xl font-bold text-slate-950 ${FOCUS}`}
+            aria-label="TraceLearn home"
           >
-            <span className="rounded-lg bg-black p-1.5 text-white">
+            <span className="rounded-xl bg-gradient-to-br from-violet-700 to-fuchsia-600 p-1.5 text-white shadow-md shadow-violet-700/20">
               <GraduationCap className="h-4 w-4" />
             </span>
             <span className="hidden sm:inline">TraceLearn</span>
           </button>
-          <div className="-mr-1 flex min-w-0 items-center gap-1 overflow-x-auto">
-            {VIEWS.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                aria-current={view === id ? "page" : undefined}
-                onClick={() => goTo(id)}
-                className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold transition ${FOCUS} ${
-                  view === id ? "bg-black text-white shadow-lg" : "text-slate-700 hover:bg-black/5"
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                <span className={view === id ? "" : "hidden md:inline"}>{label}</span>
-                {id === "progress" && progress.misconceptions.some((m) => !m.resolved) && (
-                  <span aria-label="open misconceptions" className="h-2 w-2 rounded-full bg-rose-500" />
-                )}
-              </button>
-            ))}
+          <div className="no-scrollbar -mr-1 flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-xl bg-slate-100/70 p-1">
+            {VIEWS.map(({ id, label, icon: Icon }) => {
+              const active = view === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-label={label}
+                  title={label}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => goTo(id)}
+                  className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-semibold transition sm:px-3 ${FOCUS} ${
+                    active
+                      ? "bg-slate-950 text-white shadow-md shadow-slate-950/20"
+                      : "text-slate-600 hover:bg-white hover:text-slate-950 hover:shadow-sm"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  <span className="hidden lg:inline">{label}</span>
+                  {id === "progress" && progress.misconceptions.some((m) => !m.resolved) && (
+                    <span aria-label="open misconceptions" className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+                  )}
+                </button>
+              );
+            })}
           </div>
         </nav>
       </header>
 
-      <main id="top" className="mx-auto max-w-5xl overflow-x-clip px-4 pb-10" style={{ "--dir": dir } as CSSProperties}>
+      <main id="top" className="mx-auto max-w-6xl overflow-x-clip px-4 pb-12" style={{ "--dir": dir } as CSSProperties}>
         {/* HOME LOBBY: the main hub for the student's learning workspace. */}
         <div hidden={view !== "home"} className="view-enter pt-8">
-          <section className="relative overflow-hidden rounded-[2rem] border border-violet-200/70 bg-gradient-to-br from-slate-950 via-violet-950 to-fuchsia-900 p-7 text-white shadow-2xl sm:p-10">
-            <div aria-hidden className="pointer-events-none absolute -right-12 -top-16 h-64 w-64 rounded-full bg-fuchsia-400/20 blur-3xl" />
-            <div aria-hidden className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-cyan-300/20 blur-3xl" />
-            <div className="relative z-10 max-w-2xl">
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-violet-100">
-                <Sparkles className="h-3.5 w-3.5" /> YOUR LEARNING SPACE
-              </span>
-              <h1 className="mt-5 text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
-                Welcome to <span className="bg-gradient-to-r from-violet-200 via-fuchsia-200 to-cyan-200 bg-clip-text text-transparent">TraceLearn.</span>
-              </h1>
-              <p className="mt-4 max-w-xl text-base leading-relaxed text-violet-100 sm:text-lg">
-                Understand what you know, uncover what you don&apos;t, and make your next study session count — without making your whole life about studying.
-              </p>
-              <div className="mt-7 flex flex-wrap gap-3">
-                <button type="button" onClick={() => goTo("study")} className={`inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-bold text-slate-950 shadow-lg transition hover:-translate-y-0.5 hover:bg-violet-100 ${FOCUS}`}>
-                  Start studying <ArrowRight className="h-4 w-4" />
-                </button>
-                <button type="button" onClick={() => goTo("progress")} className={`inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3 font-semibold text-white transition hover:bg-white/20 ${FOCUS}`}>
-                  View my progress <TrendingUp className="h-4 w-4" />
-                </button>
+          <section className="relative overflow-hidden rounded-[2rem] border border-violet-300/40 bg-slate-950 p-6 text-white shadow-2xl shadow-violet-950/20 sm:p-10">
+            <div aria-hidden className="hero-grid pointer-events-none absolute inset-0" />
+            <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full bg-fuchsia-500/25 blur-3xl" />
+            <div aria-hidden className="pointer-events-none absolute -bottom-28 left-1/4 h-72 w-72 rounded-full bg-cyan-400/20 blur-3xl" />
+            <div aria-hidden className="pointer-events-none absolute right-1/3 top-10 h-40 w-40 rounded-full bg-violet-500/25 blur-3xl" />
+            <div className="relative z-10 grid items-center gap-8 lg:grid-cols-[1.15fr_0.85fr]">
+              <div>
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-violet-100 backdrop-blur">
+                  <Sparkles className="h-3.5 w-3.5" /> Your learning space
+                </span>
+                <h1 className="mt-5 text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl">
+                  Welcome to{" "}
+                  <GradientText
+                    colors={["#ddd6fe", "#f5d0fe", "#a5f3fc", "#ddd6fe"]}
+                    animationSpeed={9}
+                    variant="linear"
+                    className="font-bold"
+                  >
+                    TraceLearn.
+                  </GradientText>
+                </h1>
+                <BlurText
+                  text="Understand what you know, uncover what you don't, and make your next study session count — without making your whole life about studying."
+                  animateBy="words"
+                  direction="top"
+                  delay={35}
+                  stepDuration={0.28}
+                  blur={6}
+                  distance={18}
+                  className="mt-4 max-w-xl text-base leading-relaxed text-violet-100 sm:text-lg"
+                />
+                <div className="mt-7 flex flex-wrap gap-3">
+                  <button type="button" onClick={() => goTo("study")} className={`group inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-black/20 transition hover:-translate-y-0.5 hover:bg-violet-50 ${FOCUS}`}>
+                    Start studying <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                  </button>
+                  <button type="button" onClick={() => goTo("progress")} className={`inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-5 py-3 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/10 ${FOCUS}`}>
+                    View my progress <TrendingUp className="h-4 w-4" />
+                  </button>
+                </div>
+                <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-violet-200/90">
+                  <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> No sign-up</span>
+                  <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-cyan-300" /> Free models</span>
+                  <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-fuchsia-300" /> Saved in this browser</span>
+                </div>
+              </div>
+
+              <div className="relative hidden rounded-3xl border border-white/15 bg-white/[0.07] p-4 shadow-2xl backdrop-blur-md md:block">
+                <div className="flex items-center justify-between px-1 pb-3">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-violet-200">AI Council</p>
+                    <p className="mt-0.5 text-sm font-bold text-white">Four specialists, one pack</p>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/20 bg-emerald-400/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-200">
+                    <span className="h-1.5 w-1.5 animate-status-pulse rounded-full bg-emerald-300" /> Ready
+                  </span>
+                </div>
+                <ul className="space-y-2">
+                  {AGENTS.map((agent) => {
+                    const Icon = agent.icon;
+                    return (
+                      <li key={agent.id} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-slate-950/30 px-3 py-2.5">
+                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm ${agent.gradient}`}>
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-semibold text-white">{agent.label}</span>
+                          <span className="block truncate text-xs text-violet-200/75">{agent.role}</span>
+                        </span>
+                        <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-100/80">Parallel</span>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
             </div>
           </section>
 
           <section className="mt-6 grid gap-4 sm:grid-cols-3">
-            <article className={`${GLASS} rounded-2xl p-5 shadow-lg`}>
-              <div className="flex items-center justify-between"><span className="text-sm font-semibold text-slate-600">Quiz accuracy</span><Target className="h-5 w-5 text-violet-700" /></div>
-              <p className="mt-3 text-3xl font-bold tabular-nums">{pct(progress.quizCorrect, progress.quizAttempts) === null ? "—" : `${pct(progress.quizCorrect, progress.quizAttempts)}%`}</p>
-              <p className="mt-1 text-xs text-slate-600">{progress.quizAttempts} quiz answers recorded</p>
+            <article className={`${GLASS} group relative overflow-hidden rounded-2xl p-5 shadow-lg shadow-slate-900/[0.04] transition hover:-translate-y-0.5 hover:shadow-xl`}>
+              <div aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-violet-600 to-indigo-500" />
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Quiz accuracy</p>
+                  <p className="mt-2 text-3xl font-bold text-slate-950">
+                    {quizAccuracy === null ? "—" : <CountUp to={quizAccuracy} suffix="%" duration={1.1} className="tabular-nums" />}
+                  </p>
+                </div>
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-100 text-violet-700"><Target className="h-5 w-5" /></span>
+              </div>
+              <p className="mt-1 text-xs text-slate-500">{progress.quizAttempts} quiz answers recorded</p>
             </article>
-            <article className={`${GLASS} rounded-2xl p-5 shadow-lg`}>
-              <div className="flex items-center justify-between"><span className="text-sm font-semibold text-slate-600">Open learning gaps</span><Lightbulb className="h-5 w-5 text-fuchsia-600" /></div>
-              <p className="mt-3 text-3xl font-bold tabular-nums">{progress.misconceptions.filter((item) => !item.resolved).length}</p>
-              <p className="mt-1 text-xs text-slate-600">Misconceptions still to revisit</p>
+            <article className={`${GLASS} group relative overflow-hidden rounded-2xl p-5 shadow-lg shadow-slate-900/[0.04] transition hover:-translate-y-0.5 hover:shadow-xl`}>
+              <div aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-fuchsia-500 to-pink-500" />
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Open learning gaps</p>
+                  <p className="mt-2 text-3xl font-bold text-slate-950">
+                    <CountUp to={openGaps} duration={1.1} className="tabular-nums" />
+                  </p>
+                </div>
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-fuchsia-100 text-fuchsia-700"><Lightbulb className="h-5 w-5" /></span>
+              </div>
+              <p className="mt-1 text-xs text-slate-500">Misconceptions still to revisit</p>
             </article>
-            <article className={`${GLASS} rounded-2xl p-5 shadow-lg`}>
-              <div className="flex items-center justify-between"><span className="text-sm font-semibold text-slate-600">Study packs</span><BookOpen className="h-5 w-5 text-cyan-600" /></div>
-              <p className="mt-3 text-3xl font-bold tabular-nums">{sessions.length}</p>
-              <p className="mt-1 text-xs text-slate-600">Saved in this browser</p>
+            <article className={`${GLASS} group relative overflow-hidden rounded-2xl p-5 shadow-lg shadow-slate-900/[0.04] transition hover:-translate-y-0.5 hover:shadow-xl`}>
+              <div aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-cyan-500 to-sky-500" />
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Study packs</p>
+                  <p className="mt-2 text-3xl font-bold text-slate-950">
+                    <CountUp to={sessions.length} duration={1.1} className="tabular-nums" />
+                  </p>
+                </div>
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-100 text-cyan-700"><BookOpen className="h-5 w-5" /></span>
+              </div>
+              <p className="mt-1 text-xs text-slate-500">Saved in this browser</p>
             </article>
           </section>
 
-          <section className="mt-9">
+          <section className="mt-10">
             <div className="mb-4 flex items-end justify-between gap-3">
-              <div><p className="text-xs font-bold uppercase tracking-wider text-violet-700">Your workspace</p><h2 className="mt-1 text-2xl font-bold tracking-tight">Where would you like to go?</h2></div>
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-violet-700">Your workspace</p>
+                <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-950">Where would you like to go?</h2>
+                <p className="mt-1 text-sm text-slate-500">Study, practise, and review without losing your place.</p>
+              </div>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {[
@@ -1647,26 +1743,37 @@ export default function Home() {
                 { id: "progress" as const, icon: TrendingUp, title: "Learning Progress", desc: "Review quiz results and misconceptions to revisit.", color: "text-emerald-700", bg: "bg-emerald-100" },
               ].map((item) => {
                 const Icon = item.icon;
-                return <button key={item.id} type="button" onClick={() => goTo(item.id)} className={`group rounded-2xl border border-black/10 bg-white/80 p-5 text-left shadow-lg transition hover:-translate-y-1 hover:shadow-xl ${FOCUS}`}>
-                  <span className={`inline-flex rounded-xl p-3 ${item.bg} ${item.color}`}><Icon className="h-5 w-5" /></span>
-                  <h3 className="mt-4 font-bold">{item.title}</h3>
-                  <p className="mt-1 text-sm leading-relaxed text-slate-600">{item.desc}</p>
-                  <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-violet-800">Open <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" /></span>
-                </button>;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => goTo(item.id)}
+                    className={`group flex flex-col rounded-3xl border border-slate-200/80 bg-white/85 p-5 text-left shadow-lg shadow-slate-900/[0.03] transition duration-200 hover:-translate-y-1 hover:border-violet-300 hover:shadow-xl ${FOCUS}`}
+                  >
+                    <span className={`inline-flex h-11 w-11 items-center justify-center rounded-2xl ${item.bg} ${item.color}`}>
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <h3 className="mt-4 text-[15px] font-bold text-slate-950">{item.title}</h3>
+                    <p className="mt-1 flex-1 text-sm leading-relaxed text-slate-600">{item.desc}</p>
+                    <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-violet-800">
+                      Open <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                    </span>
+                  </button>
+                );
               })}
             </div>
           </section>
 
-          <section className="mt-9 grid gap-5 lg:grid-cols-[1.2fr_0.8fr]">
-            <div className={`${GLASS} rounded-2xl p-5 shadow-lg`}>
+          <section className="mt-6 grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
+            <div className={`${GLASS} rounded-3xl p-5 shadow-lg shadow-slate-900/[0.04] sm:p-6`}>
               <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-violet-700">Pick up where you left off</p><h2 className="mt-1 text-xl font-bold">Recent study packs</h2></div><button type="button" onClick={() => goTo("study")} className={`text-sm font-bold text-violet-800 hover:text-fuchsia-700 ${FOCUS}`}>New pack →</button></div>
-              {sessions.length ? <div className="mt-4 space-y-2">{sessions.slice(0, 4).map((session) => <button key={session.id} type="button" onClick={() => { openSession(session); goTo("study"); }} className={`flex w-full items-center justify-between gap-3 rounded-xl border border-black/5 bg-white/70 p-3 text-left transition hover:border-violet-300 hover:bg-violet-50 ${FOCUS}`}><span className="min-w-0"><span className="block truncate text-sm font-semibold">{session.topic}</span><span className="mt-0.5 block text-xs text-slate-500">{new Date(session.createdAt).toLocaleDateString()}</span></span><ArrowRight className="h-4 w-4 shrink-0 text-violet-700" /></button>)}</div> : <div className="mt-4 rounded-xl border border-dashed border-violet-200 bg-violet-50/70 p-5"><p className="font-semibold">Your study space is ready.</p><p className="mt-1 text-sm text-slate-600">Generate your first StudyPack and it will appear here for quick access.</p><button type="button" onClick={() => goTo("study")} className={`mt-3 inline-flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white ${FOCUS}`}>Create a study pack <ArrowRight className="h-4 w-4" /></button></div>}
+              {sessions.length ? <div className="mt-4 space-y-2">{sessions.slice(0, 4).map((session) => <button key={session.id} type="button" onClick={() => { openSession(session); goTo("study"); }} className={`flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200/70 bg-white/70 p-3 text-left transition hover:border-violet-300 hover:bg-violet-50 ${FOCUS}`}><span className="min-w-0"><span className="block truncate text-sm font-semibold">{session.topic}</span><span className="mt-0.5 block text-xs text-slate-500">{new Date(session.createdAt).toLocaleDateString()}</span></span><ArrowRight className="h-4 w-4 shrink-0 text-violet-700" /></button>)}</div> : <div className="mt-4 rounded-xl border border-dashed border-violet-200 bg-violet-50/70 p-5"><p className="font-semibold">Your study space is ready.</p><p className="mt-1 text-sm text-slate-600">Generate your first StudyPack and it will appear here for quick access.</p><button type="button" onClick={() => goTo("study")} className={`mt-3 inline-flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white ${FOCUS}`}>Create a study pack <ArrowRight className="h-4 w-4" /></button></div>}
             </div>
-            <div className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-cyan-50 p-5 shadow-lg">
-              <span className="inline-flex rounded-xl bg-white p-2 text-emerald-700 shadow-sm"><Heart className="h-5 w-5" /></span>
-              <p className="mt-4 text-xs font-bold uppercase tracking-wider text-emerald-800">A gentle reminder</p>
-              <h2 className="mt-1 text-xl font-bold text-slate-900">Progress isn&apos;t measured by hours alone.</h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-700">A focused session, a corrected misconception, or taking a needed break can all be meaningful steps. Make a plan that works with your day, not against it.</p>
+            <div className="flex flex-col rounded-3xl border border-emerald-200/70 bg-gradient-to-br from-emerald-50 via-white to-cyan-50 p-5 shadow-lg shadow-emerald-900/[0.04] sm:p-6">
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white text-emerald-700 shadow-sm ring-1 ring-emerald-100"><Heart className="h-5 w-5" /></span>
+              <p className="mt-4 text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-800">A gentle reminder</p>
+              <h2 className="mt-1 text-xl font-bold text-slate-950">Progress isn&apos;t measured by hours alone.</h2>
+              <p className="mt-2 flex-1 text-sm leading-relaxed text-slate-600">A focused session, a corrected misconception, or taking a needed break can all be meaningful steps. Make a plan that works with your day, not against it.</p>
               <button type="button" onClick={() => goTo("how")} className={`mt-4 inline-flex items-center gap-2 text-sm font-bold text-emerald-900 hover:text-emerald-700 ${FOCUS}`}>Explore how TraceLearn works <ArrowRight className="h-4 w-4" /></button>
             </div>
           </section>
@@ -1675,52 +1782,72 @@ export default function Home() {
         {/* STUDY view: hero + generator + summary and analogy. */}
         <div hidden={view !== "study"} className="view-enter">
         {/* Hero */}
-        <section className="pb-10 pt-12 text-center sm:pt-16">
-          <span className="inline-flex items-center gap-2 rounded-full bg-fuchsia-100 px-4 py-1.5 text-sm font-semibold text-fuchsia-900 shadow-lg">
-            <Sparkles className="h-4 w-4" /> 🏆 Built for Ryze Hacks 2026 — AI in Education
-          </span>
-          <h1 className="mx-auto mt-6 max-w-3xl text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl">
-            It&apos;s not cramming harder —{" "}
-            <span className="bg-gradient-to-r from-violet-700 via-fuchsia-500 to-cyan-400 bg-clip-text text-transparent">
-              it&apos;s studying smarter.
+        <section className="relative mt-6 overflow-hidden rounded-[2rem] border border-violet-200/60 bg-gradient-to-br from-violet-50 via-white to-fuchsia-50/70 px-6 py-10 text-center shadow-sm sm:px-10 sm:py-12">
+          <div aria-hidden className="pointer-events-none absolute -left-20 -top-24 h-56 w-56 rounded-full bg-violet-300/25 blur-3xl" />
+          <div aria-hidden className="pointer-events-none absolute -bottom-24 -right-16 h-56 w-56 rounded-full bg-fuchsia-300/25 blur-3xl" />
+          <div className="relative mx-auto max-w-3xl">
+            <span className="inline-flex items-center gap-2 rounded-full border border-fuchsia-200 bg-white/80 px-4 py-1.5 text-xs font-bold text-fuchsia-900 shadow-sm backdrop-blur">
+              <Sparkles className="h-3.5 w-3.5" /> Built for Ryze Hacks 2026 — AI in Education
             </span>
-          </h1>
-          <p className="mx-auto mt-5 max-w-xl text-lg text-slate-700">
-            Paste your notes — or just a topic. Four AI agents team up to summarize, quiz, question,
-            and explain it. One click, zero fluff ⚡
-          </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <a
-              href="#generator"
-              className={`group flex items-center gap-2 rounded-2xl bg-gradient-to-r from-violet-800 to-fuchsia-600 px-6 py-3 font-semibold text-white shadow-2xl transition hover:-translate-y-0.5 ${FOCUS}`}
-            >
-              Build my study pack
-              <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
-            </a>
-            <button
-              type="button"
-              onClick={() => goTo("how")}
-              className={`rounded-2xl border border-black/10 bg-white px-6 py-3 font-semibold shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl ${FOCUS}`}
-            >
-              Meet the council
-            </button>
-          </div>
-          <div className="mt-6 flex flex-wrap justify-center gap-2 text-xs font-semibold">
-            <span className="rounded-full bg-violet-100 px-3 py-1 text-violet-900">4 agents</span>
-            <span className="rounded-full bg-emerald-100 px-3 py-1 text-emerald-900">Free models</span>
-            <span className="rounded-full bg-amber-100 px-3 py-1 text-amber-900">No sign-up</span>
-            <span className="rounded-full bg-cyan-100 px-3 py-1 text-cyan-900">1 click</span>
+            <h1 className="mx-auto mt-5 max-w-3xl text-3xl font-bold leading-[1.08] tracking-tight text-slate-950 sm:text-5xl">
+              It&apos;s not cramming harder —{" "}
+              <GradientText
+                colors={["#6d28d9", "#c026d3", "#0891b2", "#6d28d9"]}
+                animationSpeed={10}
+                variant="linear"
+                className="font-bold"
+              >
+                it&apos;s studying smarter.
+              </GradientText>
+            </h1>
+            <BlurText
+              text="Paste your notes — or just a topic. Four AI agents team up to summarize, quiz, question, and explain it. One click, zero fluff."
+              animateBy="words"
+              direction="top"
+              delay={30}
+              stepDuration={0.25}
+              blur={5}
+              distance={16}
+              className="mx-auto mt-4 max-w-xl justify-center text-base leading-relaxed text-slate-600 sm:text-lg"
+            />
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+              <a
+                href="#generator"
+                className={`group inline-flex items-center gap-2 rounded-xl bg-slate-950 px-5 py-3 text-sm font-bold text-white shadow-xl shadow-slate-950/15 transition hover:-translate-y-0.5 hover:bg-violet-900 ${FOCUS}`}
+              >
+                Build my study pack
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              </a>
+              <button
+                type="button"
+                onClick={() => goTo("how")}
+                className={`rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-800 shadow-sm transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md ${FOCUS}`}
+              >
+                Meet the council
+              </button>
+            </div>
+            <div className="mt-5 flex flex-wrap justify-center gap-2 text-xs font-semibold">
+              <span className="rounded-full border border-violet-200 bg-white/80 px-3 py-1 text-violet-900">4 agents</span>
+              <span className="rounded-full border border-emerald-200 bg-white/80 px-3 py-1 text-emerald-900">Free models</span>
+              <span className="rounded-full border border-amber-200 bg-white/80 px-3 py-1 text-amber-900">No sign-up</span>
+              <span className="rounded-full border border-cyan-200 bg-white/80 px-3 py-1 text-cyan-900">1 click</span>
+            </div>
           </div>
         </section>
 
         {/* Generator */}
         <section id="generator" className="scroll-mt-24">
-          <form onSubmit={onSubmit} className={`${GLASS} overflow-hidden rounded-3xl shadow-2xl`}>
+          <form onSubmit={onSubmit} className={`${GLASS} overflow-hidden rounded-3xl shadow-xl shadow-violet-950/[0.06]`}>
             <div aria-hidden className="h-1.5" style={{ backgroundImage: RAINBOW }} />
-            <div className="p-6">
-              <label htmlFor="material" className="mb-2 block font-bold">
-                Paste your notes or type a topic
-              </label>
+            <div className="p-4 sm:p-6">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="material" className="text-[15px] font-bold text-slate-950">
+                  Paste your notes or type a topic
+                </label>
+                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-slate-500">
+                  {material.length.toLocaleString("en-US")} / {MAX_INPUT_CHARS.toLocaleString("en-US")}
+                </span>
+              </div>
               <textarea
                 id="material"
                 value={material}
@@ -1728,16 +1855,13 @@ export default function Home() {
                 maxLength={MAX_INPUT_CHARS}
                 rows={6}
                 placeholder="e.g. Newton's third law — or a page of your biology notes"
-                className={`w-full resize-y rounded-2xl border border-black/10 bg-white p-4 text-sm shadow-inner outline-none focus:border-violet-600 focus:ring-2 focus:ring-violet-200 ${FOCUS}`}
+                className={`w-full resize-y rounded-2xl border border-slate-200 bg-white p-4 text-[15px] leading-relaxed text-slate-900 shadow-inner outline-none transition placeholder:text-slate-400 hover:border-violet-300 focus:border-violet-600 focus:ring-4 focus:ring-violet-100 ${FOCUS}`}
               />
-              <p className="mt-1 text-right text-xs text-slate-600">
-                {material.length} / {MAX_INPUT_CHARS}
-              </p>
 
               <ContextPicker value={context} onChange={setContext} disabled={loading} />
 
-              <p className="mb-2 mt-4 text-xs font-bold uppercase tracking-wide text-slate-600">
-                ⚡ One-click demos — each builds a full study pack
+              <p className="mb-2 mt-4 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                <Zap className="h-3.5 w-3.5 text-amber-500" /> One-click demos — each builds a full study pack
               </p>
               <div className="flex flex-wrap gap-2">
                 {PRESETS.map((preset) => (
@@ -1746,7 +1870,7 @@ export default function Home() {
                     type="button"
                     disabled={loading}
                     onClick={() => void runStudy(preset.text)}
-                    className={`group flex items-center gap-1.5 rounded-full bg-violet-100 px-3 py-1.5 text-xs font-semibold text-violet-900 transition hover:-translate-y-0.5 hover:bg-violet-200 hover:shadow-lg disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
+                    className={`group flex items-center gap-1.5 rounded-full border border-violet-200/70 bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-900 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-100 hover:shadow-md disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
                   >
                     {preset.label}
                     <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1" />
@@ -1757,7 +1881,7 @@ export default function Home() {
               <button
                 type="submit"
                 disabled={loading || material.trim().length < 3}
-                className={`group mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-black py-3.5 font-bold text-white shadow-xl transition hover:-translate-y-0.5 hover:bg-violet-900 hover:shadow-2xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
+                className={`group mt-5 flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-slate-950 via-violet-900 to-fuchsia-800 bg-[length:200%_100%] bg-left py-3.5 font-bold text-white shadow-xl shadow-violet-950/15 transition-all duration-300 hover:-translate-y-0.5 hover:bg-right hover:shadow-2xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
               >
                 {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}
                 {loading ? "The council is meeting…" : "Generate Study Pack"}
@@ -1769,35 +1893,44 @@ export default function Home() {
           <HistoryDrawer sessions={sessions} onOpen={openSession} onClear={() => setConfirmClearAll(true)} />
 
           {error && (
-            <p
+            <div
               role="alert"
-              className="mt-4 rounded-2xl border border-l-4 border-rose-200 border-l-rose-500 bg-rose-50 p-4 text-sm text-rose-900 shadow-lg"
+              className="mt-4 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50/80 p-4 text-sm text-rose-900 shadow-sm"
             >
-              {error}
-            </p>
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <p className="leading-relaxed">{error}</p>
+            </div>
           )}
 
           {loading && <CouncilStatus council={council} />}
 
           {pack && (
             <div id="results" className="mt-8 scroll-mt-24">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-violet-50 p-3 text-sm text-violet-950">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p>💡 Pack ready. Practise it in its own space:</p>
-                  <button type="button" onClick={() => downloadPackMarkdown(pack, topic || packMaterial)} className="rounded-lg border border-violet-300 bg-white px-3 py-1 text-xs font-semibold text-violet-900 hover:bg-violet-50">Export Markdown</button>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-200/70 bg-white/85 p-3.5 text-sm text-violet-950 shadow-sm backdrop-blur">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="flex items-center gap-1.5 font-medium">
+                    <Sparkles className="h-4 w-4 text-violet-600" /> Pack ready. Practise it in its own space:
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => downloadPackMarkdown(pack, topic || packMaterial)}
+                    className={`rounded-lg border border-violet-200 bg-white px-3 py-1.5 text-xs font-semibold text-violet-900 transition hover:bg-violet-50 ${FOCUS}`}
+                  >
+                    Export Markdown
+                  </button>
                 </div>
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={() => goTo("quiz")}
-                    className={`flex items-center gap-1.5 rounded-xl bg-black px-3 py-1.5 font-semibold text-white ${FOCUS}`}
+                    className={`flex items-center gap-1.5 rounded-xl bg-slate-950 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-violet-900 ${FOCUS}`}
                   >
                     <ListChecks className="h-4 w-4" /> Quizzes
                   </button>
                   <button
                     type="button"
                     onClick={() => goTo("tutor")}
-                    className={`flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 font-semibold shadow ${FOCUS}`}
+                    className={`flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-sm transition hover:border-violet-300 ${FOCUS}`}
                   >
                     <MessageCircleQuestion className="h-4 w-4" /> Tutor
                   </button>
@@ -1806,7 +1939,7 @@ export default function Home() {
               {(["summary", "analogy"] as const).map((id) => (
                 <div
                   key={`${packId}-${id}`}
-                  className={`${GLASS} mt-3 rounded-3xl border-l-4 p-6 shadow-2xl ${STRIPE[id]}`}
+                  className={`${GLASS} mt-4 rounded-3xl border-l-4 p-5 shadow-xl shadow-slate-900/[0.04] sm:p-6 ${getAgent(id).stripe}`}
                 >
                   <SectionLabel id={id} />
                   <AgentPanel id={id} pack={pack} adaptive={adaptive} />
@@ -1821,7 +1954,7 @@ export default function Home() {
         <div hidden={view !== "quiz"} className="view-enter pt-10">
           <ViewHeading id="quiz" title="Quizzes" sub="Pick an answer, then explain why. Wrong or shaky reasoning gets a Socratic question and a follow-up." />
           {pack ? (
-            <div key={`quiz-${packId}`} className={`${GLASS} rounded-3xl border-l-4 p-6 shadow-2xl ${STRIPE.quiz}`}>
+            <div key={`quiz-${packId}`} className={`${GLASS} rounded-3xl border-l-4 p-4 shadow-xl shadow-slate-900/[0.04] sm:p-6 ${getAgent("quiz").stripe}`}>
               <AgentPanel id="quiz" pack={pack} adaptive={adaptive} />
             </div>
           ) : (
@@ -1833,7 +1966,7 @@ export default function Home() {
         <div hidden={view !== "tutor"} className="view-enter pt-10">
           <ViewHeading id="tutor" title="Socratic Tutor" sub="Explain your thinking in your own words. The council diagnoses the reasoning, not just the answer." />
           {pack ? (
-            <div key={`tutor-${packId}`} className={`${GLASS} rounded-3xl border-l-4 p-6 shadow-2xl ${STRIPE.tutor}`}>
+            <div key={`tutor-${packId}`} className={`${GLASS} rounded-3xl border-l-4 p-4 shadow-xl shadow-slate-900/[0.04] sm:p-6 ${getAgent("tutor").stripe}`}>
               <AgentPanel id="tutor" pack={pack} adaptive={adaptive} />
             </div>
           ) : (
@@ -1867,7 +2000,7 @@ export default function Home() {
             {FEATURES.map((f) => (
               <article
                 key={f.title}
-                className={`rounded-3xl border border-l-4 border-black/10 bg-white p-6 shadow-lg transition duration-200 hover:-translate-y-0.5 hover:shadow-2xl ${f.stripe}`}
+                className={`rounded-3xl border border-l-4 border-slate-200/80 bg-white p-6 shadow-lg transition duration-200 hover:-translate-y-0.5 hover:shadow-2xl ${f.stripe}`}
               >
                 <p className="text-3xl" aria-hidden>{f.emoji}</p>
                 <h3 className="mt-3 text-lg font-bold">{f.title}</h3>
@@ -1931,18 +2064,20 @@ export default function Home() {
         </div>
       </main>
 
-      <footer className="mt-10 border-t border-black/10 bg-white/70 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-3 px-4 py-8 text-sm text-slate-700 sm:flex-row">
-          <p className="flex items-center gap-2 font-semibold text-black">
-            <GraduationCap className="h-4 w-4" /> TraceLearn
-            <span className="font-normal text-slate-600">— a Ryze Hacks 2026 project 💜</span>
+      <footer className="mt-12 border-t border-slate-200/80 bg-white/80 backdrop-blur-md">
+        <div aria-hidden className="h-0.5 bg-gradient-to-r from-violet-600 via-fuchsia-500 to-cyan-400 opacity-60" />
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-8 text-sm text-slate-600 sm:flex-row">
+          <p className="flex items-center gap-2 font-semibold text-slate-950">
+            <span className="rounded-lg bg-gradient-to-br from-violet-700 to-fuchsia-600 p-1 text-white"><GraduationCap className="h-3.5 w-3.5" /></span>
+            TraceLearn
+            <span className="font-normal text-slate-500">— a Ryze Hacks 2026 project</span>
           </p>
-          <div className="flex gap-5">
-            <a href="#" className={`hover:text-violet-700 ${FOCUS}`}>Terms (placeholder)</a>
-            <a href="#" className={`hover:text-violet-700 ${FOCUS}`}>Privacy (placeholder)</a>
+          <div className="flex gap-5 text-xs font-medium">
+            <a href="#" className={`rounded hover:text-violet-700 ${FOCUS}`}>Terms (placeholder)</a>
+            <a href="#" className={`rounded hover:text-violet-700 ${FOCUS}`}>Privacy (placeholder)</a>
           </div>
         </div>
-        <p className="pb-6 text-center text-xs text-slate-600">
+        <p className="mx-auto max-w-2xl px-4 pb-6 text-center text-xs leading-relaxed text-slate-500">
           Notes you paste are sent to third-party AI models via OpenRouter. AI can make mistakes. Built for Diploma Engineers and NextGen Innovators.
         </p>
       </footer>
@@ -1951,20 +2086,28 @@ export default function Home() {
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           aria-label="Scroll to top"
-          className="no-print fixed bottom-5 right-5 z-40 rounded-full bg-slate-950 px-3.5 py-2 text-xs font-semibold text-white shadow-lg transition hover:bg-violet-800"
+          className={`no-print fixed bottom-5 right-5 z-40 rounded-full border border-white/15 bg-slate-950 px-4 py-2 text-xs font-semibold text-white shadow-xl shadow-slate-950/20 transition hover:-translate-y-0.5 hover:bg-violet-800 ${FOCUS}`}
         >
-          ^ Top
+          ↑ Top
         </button>
       )}
 
       {confirmClearAll && (
-        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="clear-sessions-title">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
-            <h3 id="clear-sessions-title" className="text-lg font-bold text-slate-900">Clear all past sessions?</h3>
-            <p className="mt-2 text-sm text-slate-600">This removes all saved study packs from this browser. Your well-being data is not affected.</p>
-            <div className="mt-5 flex justify-end gap-2">
-              <button type="button" onClick={() => setConfirmClearAll(false)} className="rounded-lg border border-black/10 px-3.5 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-              <button type="button" onClick={() => { setSessions([]); setConfirmClearAll(false); }} className="rounded-lg bg-rose-600 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-rose-700">Clear all</button>
+        <div
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="clear-sessions-title"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setConfirmClearAll(false);
+          }}
+        >
+          <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <h3 id="clear-sessions-title" className="text-lg font-bold text-slate-950">Clear all past sessions?</h3>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">This removes all saved study packs from this browser. Your well-being data is not affected.</p>
+            <div className="mt-6 flex justify-end gap-2">
+              <button type="button" autoFocus onClick={() => setConfirmClearAll(false)} className={`rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 ${FOCUS}`}>Cancel</button>
+              <button type="button" onClick={() => { setSessions([]); setConfirmClearAll(false); }} className={`rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700 ${FOCUS}`}>Clear all</button>
             </div>
           </div>
         </div>
@@ -1977,18 +2120,18 @@ function BentoAgent({ agent }: { agent: (typeof BENTO_AGENTS)[number] }) {
   const Icon = agent.icon;
   return (
     <article
-      className={`${GLASS} rounded-3xl border-l-4 p-6 shadow-xl transition duration-200 hover:-translate-y-0.5 hover:shadow-2xl ${agent.color}`}
+      className={`${GLASS} rounded-3xl border-l-4 p-5 shadow-lg shadow-slate-900/[0.03] transition duration-200 hover:-translate-y-0.5 hover:shadow-xl sm:p-6 ${agent.color}`}
     >
-      <div className="flex items-center justify-between">
-        <span className="rounded-xl bg-black p-2 text-white">
+      <div className="flex items-center justify-between gap-2">
+        <span className="rounded-xl bg-gradient-to-br from-slate-900 to-slate-700 p-2 text-white shadow-sm">
           <Icon className="h-5 w-5" />
         </span>
-        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
+        <span className="truncate rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
           {agent.model}
         </span>
       </div>
-      <h3 className="mt-4 text-lg font-bold">{agent.name}</h3>
-      <p className="mt-1 text-sm text-slate-700">{agent.text}</p>
+      <h3 className="mt-4 text-base font-bold text-slate-950">{agent.name}</h3>
+      <p className="mt-1 text-sm leading-relaxed text-slate-600">{agent.text}</p>
     </article>
   );
 }
