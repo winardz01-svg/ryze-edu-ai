@@ -17,13 +17,18 @@ export const MAX_TOKENS: Record<AgentName, number> = {
  *   MODEL_QUIZ="z-ai/glm-5.3:free,openrouter/free"
  * Free models come and go, so this is the first place to look when one agent starts failing.
  */
+const AUTO_FALLBACK = "openrouter/free";
+
 function chain(agent: string, defaults: string[]): string[] {
   const fromEnv = (process.env[`MODEL_${agent.toUpperCase()}`] ?? "")
     .split(",")
     .map((m) => m.trim())
     .filter(Boolean);
+  const list = [...(fromEnv.length > 0 ? fromEnv : defaults)];
+  // Always keep the auto free router as a last resort, even when env overrides list fewer models.
+  if (!list.includes(AUTO_FALLBACK)) list.push(AUTO_FALLBACK);
   // Only the first TIMEOUTS_MS.length models are ever tried.
-  return (fromEnv.length > 0 ? fromEnv : defaults).slice(0, TIMEOUTS_MS.length);
+  return list.slice(0, TIMEOUTS_MS.length);
 }
 
 const DEFAULT_CHAIN = [

@@ -904,8 +904,12 @@ function AgentPanel({ id, pack, adaptive }: { id: AgentId; pack: StudyPack; adap
   if (!result.ok) {
     return (
       <div role="alert" className="flex gap-3 rounded-2xl bg-rose-50 p-4 text-rose-900">
-        <AlertCircle className="h-5 w-5 shrink-0" />
-        <p>This agent could not finish — {result.error.replace(/\.$/, "")}. Generate again to retry.</p>
+        <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+        <div>
+          <p className="font-semibold">This agent could not finish.</p>
+          <p className="mt-1 text-sm">{result.error}</p>
+          <p className="mt-1 text-xs opacity-80">Generate again to retry.</p>
+        </div>
       </div>
     );
   }
