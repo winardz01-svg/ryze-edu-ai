@@ -1,11 +1,47 @@
 "use client";
 
+import { AlertTriangle, CheckCircle2, Flag, Quote } from "lucide-react";
+
 export interface DiagnosisBreakdown {
   understands: string[];
   misunderstands: string[];
   evidence: string[];
   underlyingMisconception: string;
   followUpQuestion?: string;
+}
+
+function ReportCard({
+  title,
+  icon,
+  tone,
+  children,
+}: {
+  title: string;
+  icon: React.ReactNode;
+  tone: "good" | "bad" | "neutral" | "warn";
+  children: React.ReactNode;
+}) {
+  const tones = {
+    good: "border-[var(--good)]/25 bg-[var(--good-wash)]",
+    bad: "border-[var(--bad)]/25 bg-[var(--bad-wash)]",
+    neutral: "border-[var(--line)] bg-white",
+    warn: "border-[var(--accent)]/35 bg-[var(--accent-wash)]",
+  }[tone];
+  const heading = {
+    good: "text-[var(--good)]",
+    bad: "text-[var(--bad)]",
+    neutral: "text-[var(--ink)]",
+    warn: "text-[var(--accent-ink)]",
+  }[tone];
+  return (
+    <div className={`rounded-xl border p-4 ${tones}`}>
+      <p className={`mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide ${heading}`}>
+        {icon}
+        {title}
+      </p>
+      {children}
+    </div>
+  );
 }
 
 export function MisconceptionReport({
@@ -16,103 +52,99 @@ export function MisconceptionReport({
   onTryFollowUp?: (question: string) => void;
 }) {
   return (
-    <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="ws-surface space-y-4 rounded-xl p-4 sm:p-5">
       {/* Header summary strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-violet-700">
-            Misconception Diagnosis
-          </p>
-          <h4 className="text-base font-bold text-slate-900">
-            Reasoning &amp; Concept Diagnostic Report
+          <p className="ws-label">Misconception diagnosis</p>
+          <h4 className="serif mt-0.5 text-xl leading-tight">
+            Reasoning &amp; Concept Report
           </h4>
         </div>
-        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-          4-Part Breakdown
+        <span className="rounded-full border border-[var(--line)] bg-[var(--ivory)] px-3 py-1 text-xs font-semibold text-[var(--muted)]">
+          4-part breakdown
         </span>
       </div>
 
       {/* 2x2 diagnostic cards */}
-      <div className="grid gap-3.5 md:grid-cols-2">
-        {/* What the student understands */}
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
-          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-emerald-800">
-            What You Understand
-          </p>
+      <div className="grid gap-3 md:grid-cols-2">
+        <ReportCard
+          title="What you understand"
+          tone="good"
+          icon={<CheckCircle2 className="h-3.5 w-3.5" aria-hidden />}
+        >
           {diagnosis.understands.length > 0 ? (
-            <ul className="list-disc space-y-1.5 pl-4 text-sm text-slate-800">
+            <ul className="list-disc space-y-1.5 pl-4 text-sm leading-relaxed text-[var(--ink)]">
               {diagnosis.understands.map((item, idx) => (
                 <li key={idx}>{item}</li>
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-[var(--muted)]">
               Starting foundation noted — try connecting a specific mechanism or example.
             </p>
           )}
-        </div>
+        </ReportCard>
 
-        {/* What they misunderstand */}
-        <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-4">
-          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-rose-800">
-            What You Misunderstand
-          </p>
+        <ReportCard
+          title="What you misunderstand"
+          tone="bad"
+          icon={<AlertTriangle className="h-3.5 w-3.5" aria-hidden />}
+        >
           {diagnosis.misunderstands.length > 0 ? (
-            <ul className="list-disc space-y-1.5 pl-4 text-sm text-slate-800">
+            <ul className="list-disc space-y-1.5 pl-4 text-sm leading-relaxed text-[var(--ink)]">
               {diagnosis.misunderstands.map((item, idx) => (
                 <li key={idx}>{item}</li>
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-slate-600">No direct contradiction found yet.</p>
+            <p className="text-sm text-[var(--muted)]">No direct contradiction found yet.</p>
           )}
-        </div>
+        </ReportCard>
 
-        {/* Evidence from their explanation */}
-        <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-4">
-          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-sky-800">
-            Evidence From Your Explanation
-          </p>
+        <ReportCard
+          title="Evidence from your explanation"
+          tone="neutral"
+          icon={<Quote className="h-3.5 w-3.5" aria-hidden />}
+        >
           {diagnosis.evidence.length > 0 ? (
-            <ul className="list-disc space-y-1.5 pl-4 text-sm text-slate-800">
+            <ul className="space-y-1.5 text-sm text-[var(--ink)]">
               {diagnosis.evidence.map((quoteOrFact, idx) => (
-                <li key={idx} className="italic text-slate-800">
+                <li key={idx} className="border-l-2 border-[var(--line-strong)] pl-3 italic">
                   “{quoteOrFact.replace(/^[“"]+|[”"]+$/g, "")}”
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-slate-600">Based on your submitted response above.</p>
+            <p className="text-sm text-[var(--muted)]">Based on your submitted response above.</p>
           )}
-        </div>
+        </ReportCard>
 
-        {/* Underlying misconception */}
-        <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
-          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-amber-900">
-            Underlying Misconception
-          </p>
-          <p className="text-sm font-medium leading-relaxed text-slate-900">
+        <ReportCard
+          title="Underlying misconception"
+          tone="warn"
+          icon={<Flag className="h-3.5 w-3.5" aria-hidden />}
+        >
+          <p className="text-sm font-medium leading-relaxed text-[var(--ink)]">
             {diagnosis.underlyingMisconception}
           </p>
-        </div>
+        </ReportCard>
       </div>
 
       {/* Optional targeted follow-up prompt */}
       {diagnosis.followUpQuestion && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet-200 bg-violet-50/60 p-3.5 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line-strong)] bg-[var(--ivory)]/70 p-3.5 text-sm">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-wide text-violet-800">
-              Targeted Follow-Up
-            </p>
-            <p className="mt-0.5 text-slate-800">{diagnosis.followUpQuestion}</p>
+            <p className="ws-label">Targeted follow-up</p>
+            <p className="mt-1 leading-relaxed text-[var(--ink)]">{diagnosis.followUpQuestion}</p>
           </div>
           {onTryFollowUp && (
             <button
               type="button"
               onClick={() => onTryFollowUp(diagnosis.followUpQuestion!)}
-              className="rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-700"
+              className="ws-btn ws-btn-primary min-h-9 px-4 py-2 text-xs"
             >
-              Try Follow-Up
+              Try follow-up
             </button>
           )}
         </div>

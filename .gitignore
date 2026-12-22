@@ -15,7 +15,11 @@
 
 # next.js
 /.next/
+/.next_*/
 /out/
+
+# local backups
+*.backup
 
 # production
 /build

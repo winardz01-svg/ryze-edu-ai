@@ -1,10 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  Minus,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Sparkles,
+} from "lucide-react";
 import Loader from "@/components/kokonutui/loader";
-
-const FOCUS =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2";
 
 export interface MindMapSubtopic {
   label: string;
@@ -25,42 +30,47 @@ export interface MindMapData {
 
 const PALETTE: Record<
   MindMapBranch["color"],
-  { hub: string; sub: string; leaf: string; stroke: string; badge: string }
+  { hub: string; sub: string; leaf: string; stroke: string; badge: string; dot: string }
 > = {
   violet: {
-    hub: "#5b21b6",
-    sub: "#7c3aed",
-    leaf: "#a855f7",
-    stroke: "#8b5cf6",
-    badge: "bg-violet-100 text-violet-800 border-violet-300",
+    hub: "#4c1d95",
+    sub: "#6d28d9",
+    leaf: "#8b5cf6",
+    stroke: "#7c3aed",
+    badge: "bg-violet-100 text-violet-900 border-violet-300",
+    dot: "bg-violet-600",
   },
   emerald: {
-    hub: "#065f46",
-    sub: "#059669",
+    hub: "#064e3b",
+    sub: "#047857",
     leaf: "#10b981",
-    stroke: "#10b981",
-    badge: "bg-emerald-100 text-emerald-800 border-emerald-300",
+    stroke: "#059669",
+    badge: "bg-emerald-100 text-emerald-900 border-emerald-300",
+    dot: "bg-emerald-600",
   },
   sky: {
-    hub: "#075985",
-    sub: "#0284c7",
+    hub: "#0c4a6e",
+    sub: "#0369a1",
     leaf: "#0ea5e9",
-    stroke: "#0ea5e9",
-    badge: "bg-sky-100 text-sky-800 border-sky-300",
+    stroke: "#0284c7",
+    badge: "bg-sky-100 text-sky-900 border-sky-300",
+    dot: "bg-sky-600",
   },
   amber: {
-    hub: "#92400e",
-    sub: "#d97706",
-    leaf: "#f59e0b",
-    stroke: "#f59e0b",
+    hub: "#78350f",
+    sub: "#b45309",
+    leaf: "#d97706",
+    stroke: "#b45309",
     badge: "bg-amber-100 text-amber-900 border-amber-300",
+    dot: "bg-amber-600",
   },
   rose: {
-    hub: "#9f1239",
-    sub: "#e11d48",
-    leaf: "#f43f5e",
-    stroke: "#f43f5e",
-    badge: "bg-rose-100 text-rose-800 border-rose-300",
+    hub: "#881337",
+    sub: "#be123c",
+    leaf: "#e11d48",
+    stroke: "#be123c",
+    badge: "bg-rose-100 text-rose-900 border-rose-300",
+    dot: "bg-rose-600",
   },
 };
 
@@ -82,6 +92,13 @@ function wrapLines(text: string, maxChars: number): string[] {
   return lines.slice(0, 3);
 }
 
+function activateOnKey(event: React.KeyboardEvent, action: () => void) {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    action();
+  }
+}
+
 export function MindMap({
   topic,
   bullets,
@@ -98,6 +115,7 @@ export function MindMap({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const [selectedNode, setSelectedNode] = useState<{
     branch: string;
     subtopic?: string;
@@ -129,6 +147,11 @@ export function MindMap({
         }
         setMapData(json.data);
         setSelectedNode(null);
+        setZoom(1);
+        if (scrollRef.current) {
+          scrollRef.current.scrollLeft = 0;
+          scrollRef.current.scrollTop = 0;
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Network error generating mind map.");
@@ -145,20 +168,20 @@ export function MindMap({
     void fetchMindMap();
     /* eslint-enable react-hooks/set-state-in-effect */
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [topic]);
+  }, [topic, material]);
 
   if (loading) {
     return (
       <div
         role="status"
         aria-live="polite"
-        className="flex flex-col items-center justify-center rounded-2xl border border-violet-200/70 bg-gradient-to-br from-violet-50/70 via-white to-fuchsia-50/60 px-6 py-8 text-center"
+        className="ws-surface flex flex-col items-center justify-center rounded-xl border-dashed px-6 py-10 text-center"
       >
         <Loader
           size="md"
           title="Building your concept map"
           subtitle="Expanding beyond the summary into mechanisms, key terms, and deeper connections."
-          className="py-2 text-violet-700"
+          className="py-2 text-[var(--accent-ink)]"
         />
       </div>
     );
@@ -166,14 +189,18 @@ export function MindMap({
 
   if (error || !mapData) {
     return (
-      <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50/70 p-5 text-sm text-rose-900">
+      <div
+        role="alert"
+        className="rounded-xl border border-[var(--bad)]/25 bg-[var(--bad-wash)] p-5 text-sm text-[var(--bad)]"
+      >
         <p className="font-semibold">Could not generate the Mind Map</p>
-        <p className="mt-1 text-xs text-rose-700">{error ?? "No data returned."}</p>
+        <p className="mt-1 text-xs leading-relaxed">{error ?? "No data returned."}</p>
         <button
           type="button"
           onClick={() => void fetchMindMap()}
-          className={`mt-3 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-violet-800 ${FOCUS}`}
+          className="ws-btn ws-btn-primary mt-3 min-h-9 px-4 py-2 text-xs"
         >
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden />
           Retry Mind Map
         </button>
       </div>
@@ -186,15 +213,22 @@ export function MindMap({
   const cy = height / 2;
   const branches = mapData.branches;
 
+  const isSelected = (branch: string, subtopic?: string, text?: string) =>
+    !!selectedNode &&
+    selectedNode.branch === branch &&
+    selectedNode.subtopic === subtopic &&
+    (text === undefined || selectedNode.text === text);
+
   return (
-    <div className="space-y-4">
-      {/* Top toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/85 px-3.5 py-3 text-xs shadow-sm backdrop-blur">
+    <div className="space-y-3">
+      {/* Toolbar */}
+      <div className="ws-surface flex flex-wrap items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-xs">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="shrink-0 rounded-lg bg-gradient-to-r from-violet-700 to-fuchsia-600 px-2.5 py-1 font-bold uppercase tracking-wider text-white shadow-sm">
+          <span className="flex shrink-0 items-center gap-1.5 rounded-md bg-[var(--ink)] px-2.5 py-1.5 font-bold uppercase tracking-wide text-[var(--ivory)]">
+            <Sparkles className="h-3 w-3 text-[var(--accent-soft)]" aria-hidden />
             Mind Map
           </span>
-          <span className="min-w-0 leading-relaxed text-slate-600">
+          <span className="min-w-0 leading-relaxed text-[var(--muted)]">
             {mapData.examFocus || "Click any node to inspect details or expand a branch deeper."}
           </span>
         </div>
@@ -209,42 +243,84 @@ export function MindMap({
                 setMapData(prev);
                 setSelectedNode(null);
               }}
-              className={`min-h-8 rounded-full border border-slate-200 bg-white px-3 py-1 font-semibold text-slate-700 transition hover:bg-slate-50 ${FOCUS}`}
+              className="ws-btn ws-btn-secondary min-h-9 px-3 py-1.5 font-semibold"
             >
-              ← Back to Overview
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+              Overview
             </button>
           )}
+          <div className="flex items-center rounded-lg border border-[var(--line-strong)] bg-white">
+            <button
+              type="button"
+              aria-label="Zoom out"
+              onClick={() => setZoom((z) => Math.max(0.75, +(z - 0.15).toFixed(2)))}
+              className="flex h-9 w-9 items-center justify-center rounded-l-lg text-[var(--ink)] transition-colors hover:bg-[var(--accent-wash)]"
+              title="Zoom out"
+            >
+              <Minus className="h-3.5 w-3.5" aria-hidden />
+            </button>
+            <span className="w-12 text-center font-mono text-xs tabular-nums text-[var(--muted)]">
+              {Math.round(zoom * 100)}%
+            </span>
+            <button
+              type="button"
+              aria-label="Zoom in"
+              onClick={() => setZoom((z) => Math.min(1.5, +(z + 0.15).toFixed(2)))}
+              className="flex h-9 w-9 items-center justify-center rounded-r-lg text-[var(--ink)] transition-colors hover:bg-[var(--accent-wash)]"
+              title="Zoom in"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden />
+            </button>
+          </div>
           <button
             type="button"
-            aria-label="Zoom out"
-            onClick={() => setZoom((z) => Math.max(0.75, +(z - 0.15).toFixed(2)))}
-            className={`min-h-8 min-w-8 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700 transition hover:bg-violet-50 ${FOCUS}`}
-            title="Zoom out"
+            aria-label="Reset zoom"
+            title="Reset zoom"
+            onClick={() => setZoom(1)}
+            className="ws-btn ws-btn-secondary min-h-9 px-2.5 py-1.5"
           >
-            −
-          </button>
-          <span className="w-11 text-center font-mono text-slate-600">{Math.round(zoom * 100)}%</span>
-          <button
-            type="button"
-            aria-label="Zoom in"
-            onClick={() => setZoom((z) => Math.min(1.5, +(z + 0.15).toFixed(2)))}
-            className={`min-h-8 min-w-8 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-bold text-slate-700 transition hover:bg-violet-50 ${FOCUS}`}
-            title="Zoom in"
-          >
-            +
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden />
           </button>
           <button
             type="button"
             onClick={() => void fetchMindMap()}
-            className={`ml-1 min-h-8 rounded-full bg-violet-700 px-3.5 py-1.5 font-semibold text-white shadow-sm transition hover:bg-violet-600 ${FOCUS}`}
+            className="ws-btn ws-btn-primary min-h-9 px-3.5 py-1.5"
           >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden />
             Regenerate
           </button>
         </div>
       </div>
 
-      {/* Multi-level radial spider canvas */}
-      <div className="overflow-auto rounded-2xl border border-slate-200/80 bg-white p-2 shadow-inner">
+      {/* Branch legend */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1">
+        <span className="ws-label">Branches</span>
+        {branches.map((branch, bIdx) => (
+          <button
+            key={`legend-${bIdx}`}
+            type="button"
+            onClick={() =>
+              setSelectedNode({
+                branch: branch.label,
+                text: `Main pillar: ${branch.label} (${branch.subtopics.map((s) => s.label).join(", ")})`,
+                color: branch.color,
+              })
+            }
+            className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)] transition-colors hover:text-[var(--accent-ink)]"
+          >
+            <span className={`h-2 w-2 rounded-full ${(PALETTE[branch.color] ?? PALETTE.violet).dot}`} aria-hidden />
+            {branch.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Radial spider canvas */}
+      <div
+        ref={scrollRef}
+        className="ws-surface overflow-auto rounded-xl p-2 shadow-inner"
+        tabIndex={0}
+        aria-label="Mind map canvas, scrollable"
+      >
         <div style={{ width: `${width * zoom}px`, minWidth: "100%" }}>
           <svg
             viewBox={`0 0 ${width} ${height}`}
@@ -252,7 +328,6 @@ export function MindMap({
             role="img"
             aria-label={`Mind map for ${mapData.center}`}
           >
-            {/* Branches, Subtopics, and Leaf Nodes */}
             {branches.map((branch, bIdx) => {
               const colors = PALETTE[branch.color] ?? PALETTE.violet;
               const baseAngle = (2 * Math.PI * bIdx) / branches.length - Math.PI * 0.78;
@@ -272,6 +347,7 @@ export function MindMap({
                     stroke={colors.stroke}
                     strokeWidth={4}
                     strokeLinecap="round"
+                    strokeOpacity={0.75}
                   />
 
                   {branch.subtopics.map((sub, sIdx) => {
@@ -287,15 +363,14 @@ export function MindMap({
 
                     return (
                       <g key={`sub-${bIdx}-${sIdx}`}>
-                        {/* Hub -> Subtopic curve */}
                         <path
                           d={`M ${hx} ${hy} Q ${(hx + sx) / 2} ${hy}, ${sx} ${sy}`}
                           fill="none"
                           stroke={colors.stroke}
                           strokeWidth={2.4}
+                          strokeOpacity={0.65}
                         />
 
-                        {/* Subtopic -> Leaf detail nodes */}
                         {sub.details.map((detail, dIdx) => {
                           const lOffset =
                             leafCount === 1 ? 0 : ((dIdx / (leafCount - 1)) - 0.5) * leafSpread;
@@ -305,6 +380,14 @@ export function MindMap({
                           const ly = Math.max(32, Math.min(height - 32, sy + leafDist * Math.sin(leafAngle)));
                           const lines = wrapLines(detail, 20);
                           const boxH = 16 + lines.length * 12;
+                          const selected = isSelected(branch.label, sub.label, detail);
+                          const choose = () =>
+                            setSelectedNode({
+                              branch: branch.label,
+                              subtopic: sub.label,
+                              text: detail,
+                              color: branch.color,
+                            });
 
                           return (
                             <g key={`leaf-${bIdx}-${sIdx}-${dIdx}`}>
@@ -313,29 +396,26 @@ export function MindMap({
                                 fill="none"
                                 stroke={colors.stroke}
                                 strokeWidth={1.5}
-                                strokeOpacity={0.85}
+                                strokeOpacity={0.5}
                               />
                               <g
                                 transform={`translate(${lx}, ${ly})`}
-                                onClick={() =>
-                                  setSelectedNode({
-                                    branch: branch.label,
-                                    subtopic: sub.label,
-                                    text: detail,
-                                    color: branch.color,
-                                  })
-                                }
-                                className="cursor-pointer transition-opacity hover:opacity-90"
+                                onClick={choose}
+                                onKeyDown={(e) => activateOnKey(e, choose)}
+                                tabIndex={0}
+                                role="button"
+                                aria-label={`${sub.label} detail: ${detail}`}
+                                className="cursor-pointer outline-none transition-opacity hover:opacity-90"
                               >
                                 <rect
                                   x={-76}
                                   y={-boxH / 2}
                                   width={152}
                                   height={boxH}
-                                  rx={9}
+                                  rx={8}
                                   fill={colors.leaf}
-                                  stroke="#ffffff"
-                                  strokeWidth={1.5}
+                                  stroke={selected ? "#161511" : "#ffffff"}
+                                  strokeWidth={selected ? 3 : 1.5}
                                 />
                                 {lines.map((line, lineIdx) => (
                                   <text
@@ -366,14 +446,27 @@ export function MindMap({
                               color: branch.color,
                             })
                           }
-                          className="cursor-pointer transition-opacity hover:opacity-90"
+                          onKeyDown={(e) =>
+                            activateOnKey(e, () =>
+                              setSelectedNode({
+                                branch: branch.label,
+                                subtopic: sub.label,
+                                text: `${sub.label}: ${sub.details.join(" • ")}`,
+                                color: branch.color,
+                              }),
+                            )
+                          }
+                          tabIndex={0}
+                          role="button"
+                          aria-label={`${branch.label} subtopic: ${sub.label}`}
+                          className="cursor-pointer outline-none transition-opacity hover:opacity-90"
                         >
                           <rect
                             x={-68}
                             y={-18}
                             width={136}
                             height={36}
-                            rx={11}
+                            rx={10}
                             fill={colors.sub}
                             stroke="#ffffff"
                             strokeWidth={2}
@@ -406,7 +499,19 @@ export function MindMap({
                         color: branch.color,
                       })
                     }
-                    className="cursor-pointer transition-opacity hover:opacity-90"
+                    onKeyDown={(e) =>
+                      activateOnKey(e, () =>
+                        setSelectedNode({
+                          branch: branch.label,
+                          text: `Main Pillar: ${branch.label} (${branch.subtopics.map((s) => s.label).join(", ")})`,
+                          color: branch.color,
+                        }),
+                      )
+                    }
+                    tabIndex={0}
+                    role="button"
+                    aria-label={`Main branch: ${branch.label}`}
+                    className="cursor-pointer outline-none transition-opacity hover:opacity-90"
                   >
                     <rect
                       x={-78}
@@ -415,8 +520,8 @@ export function MindMap({
                       height={42}
                       rx={12}
                       fill={colors.hub}
-                      stroke="#ffffff"
-                      strokeWidth={2.5}
+                      stroke={isSelected(branch.label, undefined) ? "#161511" : "#ffffff"}
+                      strokeWidth={isSelected(branch.label, undefined) ? 3 : 2.5}
                     />
                     {wrapLines(branch.label, 18).map((line, lineIdx, arr) => (
                       <text
@@ -437,15 +542,23 @@ export function MindMap({
             })}
 
             {/* Center Core Topic Node */}
-            <g transform={`translate(${cx}, ${cy})`}>
+            <g
+              transform={`translate(${cx}, ${cy})`}
+              onClick={() => setSelectedNode(null)}
+              onKeyDown={(e) => activateOnKey(e, () => setSelectedNode(null))}
+              tabIndex={0}
+              role="button"
+              aria-label={`Center topic: ${mapData.center}`}
+              className="cursor-pointer outline-none"
+            >
               <rect
                 x={-96}
                 y={-28}
                 width={192}
                 height={56}
-                rx={16}
-                fill="#0f172a"
-                stroke="#ffffff"
+                rx={14}
+                fill="#161511"
+                stroke="#f4f0e7"
                 strokeWidth={3}
               />
               {wrapLines(mapData.center, 20).map((line, lineIdx, arr) => (
@@ -454,7 +567,7 @@ export function MindMap({
                   y={(lineIdx - (arr.length - 1) / 2) * 14}
                   textAnchor="middle"
                   dominantBaseline="middle"
-                  fill="#ffffff"
+                  fill="#f4f0e7"
                   fontSize="13"
                   fontWeight="800"
                 >
@@ -466,40 +579,41 @@ export function MindMap({
         </div>
       </div>
 
-      {/* Interactive Inspector & Deep-Dive Expand Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white/85 p-4 text-sm shadow-sm">
+      {/* Inspector and deep-dive bar */}
+      <div className="ws-surface flex flex-wrap items-center justify-between gap-3 rounded-xl p-4 text-sm">
         {selectedNode ? (
           <>
-            <div className="space-y-1">
+            <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span
-                  className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${PALETTE[selectedNode.color].badge}`}
+                  className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${
+                    (PALETTE[selectedNode.color] ?? PALETTE.violet).badge
+                  }`}
                 >
                   {selectedNode.branch}
                 </span>
                 {selectedNode.subtopic && (
-                  <span className="text-xs font-semibold text-slate-500">
+                  <span className="text-xs font-semibold text-[var(--muted)]">
                     → {selectedNode.subtopic}
                   </span>
                 )}
               </div>
-              <p className="font-medium text-slate-900">{selectedNode.text}</p>
+              <p className="font-medium leading-relaxed text-[var(--ink)]">{selectedNode.text}</p>
             </div>
 
             <button
               type="button"
-              onClick={() =>
-                void fetchMindMap(selectedNode.subtopic || selectedNode.branch)
-              }
-              className={`shrink-0 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-violet-700 ${FOCUS}`}
+              onClick={() => void fetchMindMap(selectedNode.subtopic || selectedNode.branch)}
+              className="ws-btn ws-btn-primary min-h-10 shrink-0 px-4 py-2 text-xs"
             >
-              Expand “{selectedNode.subtopic || selectedNode.branch}” Deeper →
+              Expand “{selectedNode.subtopic || selectedNode.branch}” deeper →
             </button>
           </>
         ) : (
-          <p className="text-xs text-slate-600">
+          <p className="text-xs leading-relaxed text-[var(--muted)]">
             Click any colored hub, sub-topic, or leaf node to inspect its full detail and unlock{" "}
-            <span className="font-semibold text-slate-900">Expand Deeper</span> on that branch.
+            <span className="font-semibold text-[var(--ink)]">Expand deeper</span> on that branch. Use the
+            zoom controls above on small screens.
           </p>
         )}
       </div>

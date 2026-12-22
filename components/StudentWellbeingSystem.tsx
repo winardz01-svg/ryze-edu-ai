@@ -565,7 +565,7 @@ export default function StudentWellbeingSystem() {
   ).padStart(2, "0")}`;
 
   return (
-    <section className="rounded-3xl border border-slate-200/70 bg-white/85 p-5 shadow-xl shadow-slate-900/[0.04] backdrop-blur-xl sm:p-6">
+    <section className="ws-surface rounded-xl p-5 sm:p-6">
       <style>{`
         @keyframes liquid-heart-morph {
           0% { transform: scale(1) rotate(0deg); border-radius: 9999px; }
@@ -579,7 +579,7 @@ export default function StudentWellbeingSystem() {
         <div className="flex items-start gap-3">
           <LiquidHeartBadge pulse={heartPulse} />
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600">
+            <p className="text-xs font-semibold uppercase tracking-wider text-amber-700">
               TraceLearn Well-being &amp; Study Pacing
             </p>
             <h2 className="mt-0.5 text-xl font-bold text-slate-900">
@@ -613,7 +613,7 @@ export default function StudentWellbeingSystem() {
                 placeholder="Subject, task, or note..."
                 value={filterQuery}
                 onChange={(e) => setFilterQuery(e.target.value)}
-                className="ml-1 w-40 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-800 outline-none focus:w-52 focus:border-indigo-500 transition-all duration-200"
+                className="ml-1 w-40 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-800 outline-none focus:w-52 focus:border-amber-600 transition-all duration-200"
               />
             )}
           </div>
@@ -632,7 +632,7 @@ export default function StudentWellbeingSystem() {
                   }}
                   className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-all duration-150 ${
                     isSelected
-                      ? "bg-indigo-600 text-white shadow-sm"
+                      ? "bg-amber-700 text-white shadow-sm"
                       : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                   }`}
                 >
@@ -801,7 +801,7 @@ export default function StudentWellbeingSystem() {
                   />
                 </label>
 
-                <div className="rounded-xl bg-indigo-50 p-3.5 text-xs text-indigo-950">
+                <div className="rounded-xl bg-amber-50 p-3.5 text-xs text-amber-950">
                   <p className="font-semibold">
                     Suggested Session: {liveSuggestion.minutes} min + {liveSuggestion.breakMinutes}{" "}
                     min break
@@ -811,7 +811,7 @@ export default function StudentWellbeingSystem() {
 
                 <MagneticButton
                   type="submit"
-                  className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+                  className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800"
                 >
                   Save Check-in
                 </MagneticButton>
@@ -886,7 +886,7 @@ export default function StudentWellbeingSystem() {
 
                 <MagneticButton
                   type="submit"
-                  className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+                  className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800"
                 >
                   Save Private Reflection
                 </MagneticButton>
@@ -942,7 +942,7 @@ export default function StudentWellbeingSystem() {
                       <button
                         type="button"
                         onClick={handleResumeSession}
-                        className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white active:scale-95"
+                        className="rounded-lg bg-amber-700 px-3 py-1.5 text-xs font-semibold text-white active:scale-95"
                       >
                         Resume
                       </button>
@@ -1011,13 +1011,13 @@ export default function StudentWellbeingSystem() {
 
                 <button
                   type="submit"
-                  className="relative overflow-hidden rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 active:scale-95"
+                  className="relative overflow-hidden rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800 active:scale-95"
                 >
                   {activeSessionId && (
                     <span
                       aria-hidden="true"
                       style={{ width: `${sessionProgressPct}%` }}
-                      className="pointer-events-none absolute inset-y-0 left-0 bg-indigo-950/35 transition-[width] duration-300"
+                      className="pointer-events-none absolute inset-y-0 left-0 bg-amber-950/35 transition-[width] duration-300"
                     />
                   )}
                   <span className="relative z-10">
@@ -1195,7 +1195,7 @@ export default function StudentWellbeingSystem() {
 
                 <MagneticButton
                   type="submit"
-                  className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+                  className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800"
                 >
                   Add to Survival Plan
                 </MagneticButton>

@@ -11,9 +11,6 @@ import type { Audience, LearningContext, Level } from "@/lib/contracts";
 
 const STORAGE_KEY = "study-council:context:v1";
 
-const FOCUS =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600";
-
 // Suggestions only: the field accepts any subject.
 const SUBJECTS = [
   "Biology",
@@ -94,8 +91,8 @@ export function useStoredContext(): [LearningContext, (next: LearningContext) =>
   return [context, setContext];
 }
 
-const INPUT = `min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-violet-300 focus:border-violet-600 focus:ring-4 focus:ring-violet-100 disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS}`;
-const LABEL = "mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-600";
+const INPUT = "ws-field min-h-11 w-full px-3.5 py-2.5 text-sm";
+const LABEL = "ws-label mb-1.5 block";
 
 export function ContextPicker({
   value,
@@ -111,9 +108,9 @@ export function ContextPicker({
   return (
     <fieldset
       disabled={disabled}
-      className="mt-4 rounded-2xl border border-violet-200/70 bg-gradient-to-br from-violet-50/80 via-white to-fuchsia-50/50 p-4 shadow-sm disabled:opacity-70 sm:p-5"
+      className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--ivory)]/60 p-4 disabled:opacity-70 sm:p-5"
     >
-      <legend className="flex items-center gap-1.5 px-1 text-xs font-bold uppercase tracking-wide text-violet-900">
+      <legend className="flex items-center gap-1.5 px-1 text-xs font-bold uppercase tracking-wide text-[var(--ink)]">
         <GraduationCap className="h-3.5 w-3.5" aria-hidden />
         Study context (optional)
       </legend>
@@ -152,10 +149,10 @@ export function ContextPicker({
                   type="button"
                   aria-pressed={active}
                   onClick={() => set({ level })}
-                  className={`min-h-11 flex-1 rounded-xl px-2.5 py-2 text-sm font-semibold transition disabled:cursor-not-allowed ${FOCUS} ${
+                  className={`ws-btn min-h-11 flex-1 px-2.5 py-2 text-sm ${
                     active
-                      ? "bg-violet-700 text-white shadow-md shadow-violet-700/20"
-                      : "border border-slate-200 bg-white text-slate-700 hover:border-violet-300 hover:bg-violet-50"
+                      ? "border border-[var(--ink)] bg-[var(--ink)] text-[var(--ivory)]"
+                      : "border border-[var(--line-strong)] bg-white text-[var(--ink)] hover:border-[var(--ink)]"
                   }`}
                 >
                   {label}
@@ -200,7 +197,7 @@ export function ContextPicker({
         </div>
       </div>
 
-      <p className="mt-3 text-xs leading-relaxed text-slate-600">
+      <p className="mt-3 text-xs leading-relaxed text-[var(--muted)]">
         Questions follow exam command terms and the level you pick. Use the same subject and topic wording each
         time so your progress stays grouped by topic.
       </p>

@@ -1,34 +1,28 @@
 "use client";
 
 import { CouncilStatus, startCouncil, type CouncilState } from "@/components/CouncilStatus";
-import BlurText from "@/components/BlurText";
-import CountUp from "@/components/CountUp";
-import GradientText from "@/components/GradientText";
 import { AGENTS, getAgent, type AgentId } from "@/components/agentMeta";
 import { packToMarkdown } from "@/lib/exportMarkdown";
-import { requestStudyPack } from "@/lib/client/studyRequests";
-
+import { requestAgent, requestStudyPack } from "@/lib/client/studyRequests";
 import StudentWellbeingSystem from "@/components/StudentWellbeingSystem";
-
 import { MisconceptionReport, type DiagnosisBreakdown } from "@/components/MisconceptionReport";
 import { MindMap } from "@/components/MindMap";
+import { ContextPicker, toRequestContext, useStoredContext } from "@/components/ContextPicker";
+import { WorkspaceShell, type WorkspaceViewId } from "@/components/workspace/Shell";
+import { Dashboard } from "@/components/workspace/Dashboard";
+import { DiagnosisWorkspace } from "@/components/workspace/DiagnosisWorkspace";
+import { MindMapWorkspace } from "@/components/workspace/MindMapWorkspace";
 import { FormEvent, useEffect, useId, useRef, useState } from "react";
-import type { CSSProperties } from "react";
-import type { Confidence } from "@/lib/contracts";
-import { Space_Grotesk } from "next/font/google";
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowRight,
   BookOpen,
   Check,
   CheckCircle2,
   ChevronDown,
-  GraduationCap,
   History,
-  Heart,
-  Home as HomeIcon,
   Lightbulb,
-  ListChecks,
   Loader2,
   MessageCircleQuestion,
   RotateCcw,
@@ -40,6 +34,7 @@ import {
   XCircle,
   Zap,
 } from "lucide-react";
+import type { Confidence } from "@/lib/contracts";
 import type {
   AnswerSource,
   Diagnosis,
@@ -52,82 +47,14 @@ import type {
   Summary,
   TutorQuestion,
 } from "@/app/api/study/route";
-import { ContextPicker, toRequestContext, useStoredContext } from "@/components/ContextPicker";
-
-const font = Space_Grotesk({ subsets: ["latin"], display: "swap" });
 
 const MAX_INPUT_CHARS = 12_000;
-
-const RAINBOW =
-  "linear-gradient(90deg,#ff2d75,#ff9d00,#ffe600,#2bff88,#00e5ff,#7c3aed,#ff2d75)";
-const DOT_GRID = {
-  backgroundImage: "radial-gradient(rgba(76,29,149,0.16) 1px, transparent 1px)",
-  backgroundSize: "22px 22px",
-};
-
-const GLASS = "border border-slate-200/70 bg-white/75 backdrop-blur-xl ring-1 ring-white/70";
-const FOCUS =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600";
 
 const PRESETS = [
   { label: "Newton's laws of motion", text: "Newton's laws of motion — inertia, F = ma, and action–reaction pairs" },
   { label: "Photosynthesis", text: "Photosynthesis — light reactions, the Calvin cycle, and where a plant's mass comes from" },
   { label: "Why we have seasons", text: "The seasons — Earth's axial tilt, angle of sunlight, and day length" },
 ];
-
-function SummaryView({ summary }: { summary: Summary }) {
-  const [view, setView] = useState<"list" | "map">("list");
-
-  return (
-    <div>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-xl font-bold tracking-tight">{summary.title}</h3>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setView("list")}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-              view === "list"
-                ? "bg-slate-900 text-white"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-            }`}
-          >
-            Key Points
-          </button>
-          <button
-            type="button"
-            onClick={() => setView("map")}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-              view === "map"
-                ? "bg-violet-700 text-white"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-            }`}
-          >
-            Mind Map
-          </button>
-        </div>
-      </div>
-
-      {view === "map" ? (
-        <MindMap
-          topic={summary.title}
-          bullets={summary.bullets}
-        />
-      ) : (
-        <ol className="space-y-3">
-          {summary.bullets.map((bullet, i) => (
-            <li key={i} className="flex gap-3">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-700 to-fuchsia-500 text-xs font-bold text-white shadow-lg">
-                {i + 1}
-              </span>
-              <p className="leading-relaxed text-slate-800">{bullet}</p>
-            </li>
-          ))}
-        </ol>
-      )}
-    </div>
-  );
-}
 
 /* ------------------------------------------------------------------ */
 /* Adaptive loop: types, storage and helpers                           */
@@ -370,6 +297,42 @@ function useDiagnosis(adaptive: Adaptive) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Views and navigation                                                */
+/* ------------------------------------------------------------------ */
+
+const VIEWS: { id: WorkspaceViewId; label: string }[] = [
+  { id: "dashboard", label: "Dashboard" },
+  { id: "study", label: "AI Council" },
+  { id: "diagnosis", label: "Reasoning Diagnosis" },
+  { id: "mindmap", label: "Mind Maps" },
+  { id: "progress", label: "Progress" },
+  { id: "wellbeing", label: "Well-being" },
+  { id: "how", label: "How it works" },
+];
+const VIEW_IDS = VIEWS.map((v) => v.id);
+
+const HASH_ROUTES: Record<string, { view: WorkspaceViewId; agent?: AgentId }> = {
+  "": { view: "dashboard" },
+  home: { view: "dashboard" },
+  dashboard: { view: "dashboard" },
+  study: { view: "study" },
+  council: { view: "study" },
+  quiz: { view: "study", agent: "quiz" },
+  tutor: { view: "study", agent: "tutor" },
+  diagnosis: { view: "diagnosis" },
+  mindmap: { view: "mindmap" },
+  "mind-maps": { view: "mindmap" },
+  progress: { view: "progress" },
+  wellbeing: { view: "wellbeing" },
+  how: { view: "how" },
+};
+
+function parseHash(hash: string): { view: WorkspaceViewId; agent?: AgentId } | null {
+  const key = hash.replace(/^#/, "").toLowerCase();
+  return HASH_ROUTES[key] ?? null;
+}
+
+/* ------------------------------------------------------------------ */
 /* Shared pieces                                                       */
 /* ------------------------------------------------------------------ */
 
@@ -385,10 +348,10 @@ function OptionButton({
   onClick: () => void;
 }) {
   const look = {
-    correct: "border-emerald-500 bg-emerald-50",
-    wrong: "border-rose-500 bg-rose-50",
-    dim: "border-slate-200/80 opacity-60",
-    idle: "border-slate-200/80 hover:-translate-y-0.5 hover:border-violet-600 hover:bg-violet-50 hover:shadow-lg",
+    correct: "border-[var(--good)] bg-[var(--good-wash)]",
+    wrong: "border-[var(--bad)] bg-[var(--bad-wash)]",
+    dim: "border-[var(--line)] opacity-55",
+    idle: "border-[var(--line-strong)] bg-white hover:border-[var(--ink)] hover:bg-[var(--accent-wash)]/60",
   }[state];
 
   return (
@@ -396,11 +359,11 @@ function OptionButton({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left text-sm transition duration-200 ${FOCUS} ${look}`}
+      className={`flex w-full items-center justify-between gap-3 rounded-lg border px-4 py-3 text-left text-sm transition duration-150 disabled:cursor-default ${look}`}
     >
-      <span>{text}</span>
-      {state === "correct" && <CheckCircle2 aria-label="Correct" className="h-5 w-5 shrink-0 text-emerald-600" />}
-      {state === "wrong" && <XCircle aria-label="Incorrect" className="h-5 w-5 shrink-0 text-rose-600" />}
+      <span className="leading-relaxed">{text}</span>
+      {state === "correct" && <CheckCircle2 aria-label="Correct" className="h-5 w-5 shrink-0 text-[var(--good)]" />}
+      {state === "wrong" && <XCircle aria-label="Incorrect" className="h-5 w-5 shrink-0 text-[var(--bad)]" />}
     </button>
   );
 }
@@ -416,7 +379,7 @@ function ConfidencePicker({
 }) {
   return (
     <div role="group" aria-label="How sure are you? (optional)" className="mb-3 flex flex-wrap items-center gap-2">
-      <span className="text-xs font-bold uppercase tracking-wide text-slate-600">How sure are you?</span>
+      <span className="ws-label">How sure are you?</span>
       {(Object.keys(CONFIDENCE_LABEL) as Confidence[]).map((key) => (
         <button
           key={key}
@@ -424,8 +387,10 @@ function ConfidencePicker({
           disabled={disabled}
           aria-pressed={value === key}
           onClick={() => onChange(value === key ? undefined : key)}
-          className={`rounded-full px-3 py-1 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS} ${
-            value === key ? "bg-slate-950 text-white" : "bg-slate-100 text-slate-800 hover:bg-slate-200"
+          className={`rounded-full border px-3 py-1 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+            value === key
+              ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--ivory)]"
+              : "border-[var(--line-strong)] bg-white text-[var(--ink)] hover:border-[var(--ink)]"
           }`}
         >
           {CONFIDENCE_LABEL[key]}
@@ -455,7 +420,7 @@ function ReasonBox({
   const id = useId();
   return (
     <div className="mt-3">
-      <label htmlFor={id} className="mb-1 block text-sm font-semibold">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">
         {label}
       </label>
       <textarea
@@ -464,7 +429,7 @@ function ReasonBox({
         onChange={(e: { target: { value: string } }) => setText(e.target.value)}
         rows={2}
         placeholder={placeholder}
-        className={`w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-relaxed outline-none transition hover:border-violet-300 focus:border-violet-600 focus:ring-4 focus:ring-violet-100 ${FOCUS}`}
+        className="ws-field w-full p-3 text-sm leading-relaxed"
       />
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <button
@@ -474,9 +439,9 @@ function ReasonBox({
             onSubmit(text.trim());
             setText("");
           }}
-          className={`group flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-violet-900 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
+          className="ws-btn ws-btn-primary min-h-10 px-4 py-2 text-sm"
         >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Target className="h-4 w-4" />}
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Target className="h-4 w-4" aria-hidden />}
           {submitLabel}
         </button>
         {onGuess && (
@@ -484,7 +449,7 @@ function ReasonBox({
             type="button"
             disabled={busy}
             onClick={onGuess}
-            className={`rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-50 ${FOCUS}`}
+            className="ws-btn ws-btn-secondary min-h-10 px-3 py-2 text-sm"
           >
             I just guessed
           </button>
@@ -513,11 +478,12 @@ function FollowUp({
   }
 
   return (
-    <div className="mt-4 rounded-2xl border border-l-4 border-slate-200/80 border-l-violet-600 bg-white p-4 shadow-sm sm:p-5">
-      <p className="inline-block rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-violet-800">
-        🎯 Targeted follow-up
+    <div className="mt-4 rounded-xl border border-[var(--line)] border-l-2 border-l-[var(--accent)] bg-white p-4 sm:p-5">
+      <p className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-wash)] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-[var(--accent-ink)]">
+        <Target className="h-3 w-3" aria-hidden />
+        Targeted follow-up
       </p>
-      <p className="mt-2 font-semibold leading-relaxed">{question.question}</p>
+      <p className="mt-2.5 font-semibold leading-relaxed">{question.question}</p>
       <div className="mt-3 space-y-2">
         {question.options.map((option, i) => (
           <OptionButton
@@ -538,9 +504,9 @@ function FollowUp({
         ))}
       </div>
       {locked && (
-        <p role="status" className="mt-3 rounded-xl bg-slate-100 p-3 text-sm text-slate-800">
+        <p role="status" className="mt-3 rounded-lg bg-[var(--ivory)] p-3 text-sm leading-relaxed text-[var(--ink)]">
           <strong>
-            {chosen === question.correctIndex ? "Nailed it 🎉 — misconception cleared. " : "Not yet — "}
+            {chosen === question.correctIndex ? "Nailed it — misconception cleared. " : "Not yet — "}
           </strong>
           {question.explanation}
         </p>
@@ -573,8 +539,8 @@ function DiagnosisCard({
 
   if (state.status === "loading") {
     return (
-      <p role="status" className="mt-3 flex items-center gap-2 text-sm font-medium text-slate-700">
-        <Loader2 className="h-4 w-4 animate-spin text-violet-700" />
+      <p role="status" className="mt-3 flex items-center gap-2 text-sm font-medium text-[var(--muted)]">
+        <Loader2 className="h-4 w-4 animate-spin text-[var(--accent-ink)]" aria-hidden />
         Diagnosing your reasoning — checking the thinking, not just the answer…
       </p>
     );
@@ -582,8 +548,11 @@ function DiagnosisCard({
 
   if (state.status === "error") {
     return (
-      <p role="alert" className="mt-3 flex gap-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-900">
-        <AlertCircle className="h-4 w-4 shrink-0" />
+      <p
+        role="alert"
+        className="mt-3 flex gap-2 rounded-lg border border-[var(--bad)]/25 bg-[var(--bad-wash)] p-3 text-sm leading-relaxed text-[var(--bad)]"
+      >
+        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
         {state.message}
       </p>
     );
@@ -592,23 +561,35 @@ function DiagnosisCard({
   const { diagnosis: d, model } = state.result;
   const badge =
     d.diagnosisStatus === "correct"
-      ? { cls: "bg-emerald-100 text-emerald-900", text: "✅ Correct reasoning" }
+      ? { cls: "bg-[var(--good-wash)] text-[var(--good)]", text: "Correct reasoning", icon: CheckCircle2 }
       : d.diagnosisStatus === "misconception_detected"
-        ? { cls: "bg-rose-100 text-rose-900", text: `🎯 Misconception: ${d.misconceptionLabel ?? "unnamed"}` }
-        : { cls: "bg-amber-100 text-amber-900", text: "🤔 Insufficient evidence — explain your step" };
+        ? {
+            cls: "bg-[var(--bad-wash)] text-[var(--bad)]",
+            text: `Misconception: ${d.misconceptionLabel ?? "unnamed"}`,
+            icon: AlertTriangle,
+          }
+        : {
+            cls: "bg-[var(--accent-wash)] text-[var(--accent-ink)]",
+            text: "Insufficient evidence — explain your step",
+            icon: AlertTriangle,
+          };
+  const BadgeIcon = badge.icon;
 
   return (
-    <div className="mt-4 rounded-2xl border border-l-4 border-slate-200/80 border-l-fuchsia-500 bg-white/85 p-4 shadow-sm sm:p-5">
+    <div className="mt-4 rounded-xl border border-[var(--line)] border-l-2 border-l-[var(--accent)] bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-2">
-        <span className={`rounded-full px-3 py-1 text-xs font-bold ${badge.cls}`}>{badge.text}</span>
-        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+        <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${badge.cls}`}>
+          <BadgeIcon className="h-3.5 w-3.5" aria-hidden />
+          {badge.text}
+        </span>
+        <span className="rounded-full border border-[var(--line)] bg-[var(--ivory)] px-3 py-1 text-xs font-semibold text-[var(--muted)]">
           {NEXT_LABEL[d.nextDifficulty]}
         </span>
       </div>
-      <p className="mt-3 leading-relaxed text-slate-800">{d.reasoningExplanation}</p>
+      <p className="mt-3 leading-relaxed text-[var(--ink)]">{d.reasoningExplanation}</p>
 
       {d.diagnosisStatus === "insufficient_evidence" && (
-        <p className="mt-3 text-sm font-medium text-amber-900">
+        <p className="mt-3 text-sm font-medium text-[var(--accent-ink)]">
           Add more detail in the reasoning box — say what you think happens and why — then check again.
         </p>
       )}
@@ -621,9 +602,12 @@ function DiagnosisCard({
         )}
 
       {d.diagnosisStatus === "misconception_detected" && d.socraticPrompt && onRethink && (
-        <div className="mt-4 rounded-2xl border border-l-4 border-slate-200/80 border-l-amber-400 bg-amber-50 p-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-amber-900">🧭 Think about this first</p>
-          <p className="mt-1 font-semibold leading-relaxed text-amber-950">{d.socraticPrompt}</p>
+        <div className="mt-4 rounded-xl border border-[var(--line)] border-l-2 border-l-[var(--accent)] bg-[var(--accent-wash)]/70 p-4">
+          <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[var(--accent-ink)]">
+            <Lightbulb className="h-3.5 w-3.5" aria-hidden />
+            Think about this first
+          </p>
+          <p className="mt-1.5 font-semibold leading-relaxed text-[var(--ink)]">{d.socraticPrompt}</p>
           <ReasonBox
             key={d.socraticPrompt}
             busy={false}
@@ -644,7 +628,7 @@ function DiagnosisCard({
         />
       )}
 
-      <p className="mt-3 text-xs text-slate-600">
+      <p className="mt-3 text-xs text-[var(--muted)]">
         {model === "rules"
           ? "Checked by a built-in safeguard — no AI guess involved."
           : `Diagnosed by ${model} — AI can be wrong, so use your own judgment.`}
@@ -657,7 +641,7 @@ function DiagnosisCard({
 /* Tutor and quiz views                                                */
 /* ------------------------------------------------------------------ */
 
-function TutorItem({
+function TutorQuestionCard({
   item,
   index,
   adaptive,
@@ -685,18 +669,19 @@ function TutorItem({
   }
 
   return (
-    <li className="rounded-2xl border border-l-4 border-slate-200/80 border-l-fuchsia-500 bg-white p-4 shadow-sm sm:p-5">
-      <p className="mb-1 inline-block rounded-full bg-fuchsia-100 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-fuchsia-800">
+    <li className="rounded-xl border border-[var(--line)] border-l-2 border-l-emerald-700 bg-white p-4 sm:p-5">
+      <p className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-emerald-900">
+        <MessageCircleQuestion className="h-3 w-3" aria-hidden />
         Step {index + 1}
       </p>
-      <p className="mt-1 font-semibold leading-relaxed">{item.question}</p>
+      <p className="mt-2.5 font-semibold leading-relaxed">{item.question}</p>
       <textarea
         aria-label={`Your answer to step ${index + 1}`}
         value={text}
         onChange={(e: { target: { value: string } }) => setText(e.target.value)}
-        placeholder="Try it yourself first — explain your thinking, then check it 👀"
+        placeholder="Try it yourself first — explain your thinking, then check it."
         rows={3}
-        className={`mt-3 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-relaxed outline-none transition hover:border-violet-300 focus:border-violet-600 focus:ring-4 focus:ring-violet-100 ${FOCUS}`}
+        className="ws-field mt-3 w-full p-3 text-sm leading-relaxed"
       />
       <div className="mt-3">
         <ConfidencePicker value={confidence} onChange={setConfidence} disabled={busy} />
@@ -706,15 +691,17 @@ function TutorItem({
           type="button"
           disabled={busy || !text.trim()}
           onClick={() => check(text.trim())}
-          className={`group flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white shadow-lg transition hover:-translate-y-0.5 hover:bg-violet-900 hover:shadow-xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
+          className="ws-btn ws-btn-primary min-h-10 px-4 py-2 text-sm"
         >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Target className="h-4 w-4" />}
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Target className="h-4 w-4" aria-hidden />}
           {busy ? "Checking…" : "Check my reasoning"}
-          {!busy && <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />}
+          {!busy && <ArrowRight className="h-4 w-4" aria-hidden />}
         </button>
         <details className="text-sm">
-          <summary className={`cursor-pointer font-semibold text-violet-700 ${FOCUS}`}>💡 Show hint</summary>
-          <p className="mt-2 rounded-xl bg-amber-100 p-3 text-amber-950">{item.hint}</p>
+          <summary className="cursor-pointer font-semibold text-[var(--accent-ink)]">Show hint</summary>
+          <p className="mt-2 rounded-lg bg-[var(--accent-wash)] p-3 leading-relaxed text-[var(--ink)]">
+            {item.hint}
+          </p>
         </details>
       </div>
 
@@ -725,9 +712,9 @@ function TutorItem({
 
 function TutorView({ questions, adaptive }: { questions: TutorQuestion[]; adaptive: Adaptive }) {
   return (
-    <ol className="space-y-5">
+    <ol className="space-y-4">
       {questions.map((item, i) => (
-        <TutorItem key={i} item={item} index={i} adaptive={adaptive} />
+        <TutorQuestionCard key={i} item={item} index={i} adaptive={adaptive} />
       ))}
     </ol>
   );
@@ -785,12 +772,17 @@ function QuizItem({
   }
 
   return (
-    <fieldset className="rounded-2xl border border-l-4 border-slate-200/80 border-l-cyan-500 bg-white p-4 shadow-sm sm:p-5">
-      <legend className="px-1 font-semibold">
-        {index + 1}. {q.question}
+    <fieldset className="rounded-xl border border-[var(--line)] border-l-2 border-l-sky-700 bg-white p-4 sm:p-5">
+      <legend className="px-1.5 text-[11px] font-bold uppercase tracking-wide text-sky-800">
+        Question {index + 1}
       </legend>
-      {!locked && <ConfidencePicker value={confidence} onChange={setConfidence} />}
-      <div className="mt-2 space-y-2">
+      <p className="font-semibold leading-relaxed">{q.question}</p>
+      {!locked && (
+        <div className="mt-3">
+          <ConfidencePicker value={confidence} onChange={setConfidence} />
+        </div>
+      )}
+      <div className="mt-3 space-y-2">
         {q.options.map((option, oi) => (
           <OptionButton
             key={oi}
@@ -810,8 +802,8 @@ function QuizItem({
         ))}
       </div>
       {locked && (
-        <p role="status" className="mt-3 rounded-xl bg-slate-100 p-3 text-sm text-slate-800">
-          <strong>{wrong ? "Not quite — " : "Correct 🎉 "}</strong>
+        <p role="status" className="mt-3 rounded-lg bg-[var(--ivory)] p-3 text-sm leading-relaxed text-[var(--ink)]">
+          <strong>{wrong ? "Not quite — " : "Correct. "}</strong>
           {q.explanation}
         </p>
       )}
@@ -828,7 +820,9 @@ function QuizItem({
           }}
         />
       )}
-      {guessed && <p className="mt-3 text-sm text-slate-700">Marked as a guess — it won&apos;t count toward mastery.</p>}
+      {guessed && (
+        <p className="mt-3 text-sm text-[var(--muted)]">Marked as a guess — it won&apos;t count toward mastery.</p>
+      )}
       <DiagnosisCard state={diag} adaptive={adaptive} onRethink={(text, label) => explain(text, label)} />
     </fieldset>
   );
@@ -841,7 +835,10 @@ function QuizView({ questions, adaptive }: { questions: QuizQuestion[]; adaptive
   const score = questions.filter((q, i) => answers[i] === q.correctIndex).length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
+      <p className="text-sm leading-relaxed text-[var(--muted)]">
+        Pick an answer, then explain why. Wrong or shaky reasoning gets a Socratic question and a follow-up.
+      </p>
       {questions.map((q, qi) => (
         <QuizItem
           key={`${round}-${qi}`}
@@ -854,19 +851,23 @@ function QuizView({ questions, adaptive }: { questions: QuizQuestion[]; adaptive
       ))}
 
       {answered === questions.length && (
-        <div className="flex items-center justify-between rounded-2xl bg-gradient-to-r from-violet-800 via-fuchsia-600 to-pink-500 p-4 text-white shadow-xl">
-          <p className="font-bold">
-            You scored {score} / {questions.length} {score === questions.length ? "🏆" : "💪"}
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--ink)] p-4 text-[var(--ivory)] sm:p-5">
+          <div>
+            <p className="ws-label !text-[var(--accent-soft)]">Quiz complete</p>
+            <p className="serif mt-1 text-2xl leading-tight">
+              You scored {score} / {questions.length}
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => {
               setAnswers({});
               setRound((n) => n + 1);
             }}
-            className={`flex items-center gap-2 rounded-xl bg-white/20 px-3 py-2 text-sm font-semibold transition hover:-translate-y-0.5 hover:bg-white/30 ${FOCUS}`}
+            className="ws-btn ws-btn-accent min-h-10 px-4 py-2 text-sm"
           >
-            <RotateCcw className="h-4 w-4" /> Retry
+            <RotateCcw className="h-4 w-4" aria-hidden />
+            Retry quiz
           </button>
         </div>
       )}
@@ -885,17 +886,102 @@ function downloadPackMarkdown(currentPack: StudyPack, titleText: string) {
   URL.revokeObjectURL(url);
 }
 
-function AgentPanel({ id, pack, adaptive }: { id: AgentId; pack: StudyPack; adaptive: Adaptive }) {
+function SummaryView({ summary }: { summary: Summary }) {
+  const [view, setView] = useState<"list" | "map">("list");
+
+  return (
+    <div>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h3 className="serif text-2xl leading-tight">{summary.title}</h3>
+        <div className="flex items-center gap-1 rounded-lg border border-[var(--line)] bg-[var(--ivory)] p-1">
+          <button
+            type="button"
+            onClick={() => setView("list")}
+            aria-pressed={view === "list"}
+            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+              view === "list"
+                ? "bg-[var(--ink)] text-[var(--ivory)]"
+                : "text-[var(--muted)] hover:text-[var(--ink)]"
+            }`}
+          >
+            Key points
+          </button>
+          <button
+            type="button"
+            onClick={() => setView("map")}
+            aria-pressed={view === "map"}
+            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+              view === "map"
+                ? "bg-[var(--ink)] text-[var(--ivory)]"
+                : "text-[var(--muted)] hover:text-[var(--ink)]"
+            }`}
+          >
+            Mind map
+          </button>
+        </div>
+      </div>
+
+      {view === "map" ? (
+        <MindMap topic={summary.title} bullets={summary.bullets} />
+      ) : (
+        <ol className="divide-y divide-[var(--line)]">
+          {summary.bullets.map((bullet, i) => (
+            <li key={i} className="flex gap-4 py-3.5 first:pt-0 last:pb-0">
+              <span className="font-mono text-xs font-semibold text-[var(--accent-ink)]">
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <p className="leading-relaxed text-[var(--ink)]">{bullet}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+function AgentPanel({
+  id,
+  pack,
+  adaptive,
+  retrying,
+  onRetry,
+}: {
+  id: AgentId;
+  pack: StudyPack;
+  adaptive: Adaptive;
+  retrying: AgentId | null;
+  onRetry: (id: AgentId) => void;
+}) {
   const result = pack[id];
 
   if (!result.ok) {
     return (
-      <div role="alert" className="flex gap-3 rounded-2xl border border-rose-200/80 bg-rose-50/80 p-4 text-rose-900 sm:p-5">
-        <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
-        <div>
-          <p className="font-semibold">This agent could not finish.</p>
-          <p className="mt-1 text-sm leading-relaxed">{result.error}</p>
-          <p className="mt-1.5 text-xs opacity-80">Generate again to retry this agent.</p>
+      <div
+        role="alert"
+        className="rounded-xl border border-[var(--bad)]/25 bg-[var(--bad-wash)] p-4 text-[var(--bad)] sm:p-5"
+      >
+        <div className="flex gap-3">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+          <div className="min-w-0">
+            <p className="font-semibold">This agent could not finish.</p>
+            <p className="mt-1 text-sm leading-relaxed">{result.error}</p>
+            <p className="mt-1.5 text-xs leading-relaxed opacity-80">
+              Free models can be busy or hit their quota. Try this agent again, or generate a new pack.
+            </p>
+            <button
+              type="button"
+              onClick={() => onRetry(id)}
+              disabled={retrying === id}
+              className="ws-btn ws-btn-primary mt-3 min-h-10 px-4 py-2 text-xs"
+            >
+              {retrying === id ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              ) : (
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+              )}
+              {retrying === id ? "Retrying…" : "Retry this agent"}
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -907,12 +993,15 @@ function AgentPanel({ id, pack, adaptive }: { id: AgentId; pack: StudyPack; adap
       {id === "tutor" && pack.tutor.ok && <TutorView questions={pack.tutor.data} adaptive={adaptive} />}
       {id === "quiz" && pack.quiz.ok && <QuizView questions={pack.quiz.data} adaptive={adaptive} />}
       {id === "analogy" && pack.analogy.ok && (
-        <p className="whitespace-pre-wrap leading-relaxed text-slate-800">{pack.analogy.data}</p>
+        <div className="rounded-xl border border-[var(--line)] bg-white p-4 sm:p-5">
+          <p className="whitespace-pre-wrap text-[15px] leading-7 text-[var(--ink)]">{pack.analogy.data}</p>
+        </div>
       )}
-      <p className="mt-6 flex items-start gap-2 border-t border-slate-200/70 pt-4 text-xs leading-relaxed text-slate-500">
-        <span aria-hidden className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+      <p className="mt-5 flex items-start gap-2 border-t border-[var(--line)] pt-4 text-xs leading-relaxed text-[var(--muted)]">
+        <span aria-hidden className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--good)]" />
         <span>
-          Answered by <span className="font-semibold text-slate-700">{result.model}</span> — AI can be wrong, so check important facts against your notes.
+          Answered by <span className="font-semibold text-[var(--ink)]">{result.model}</span> — AI can be wrong,
+          so check important facts against your notes.
         </span>
       </p>
     </>
@@ -928,8 +1017,9 @@ function Bar({ label, value, detail }: { label: string; value: number | null; de
     <div>
       <div className="flex items-baseline justify-between gap-2 text-sm">
         <span className="font-semibold">{label}</span>
-        <span className="text-slate-800">
-          {value === null ? "—" : `${value}%`} <span className="text-xs text-slate-600">{detail}</span>
+        <span className="text-[var(--ink)]">
+          {value === null ? "—" : `${value}%`}{" "}
+          <span className="text-xs text-[var(--muted)]">{detail}</span>
         </span>
       </div>
       <div
@@ -938,11 +1028,11 @@ function Bar({ label, value, detail }: { label: string; value: number | null; de
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={value ?? 0}
-        className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-slate-100"
+        className="mt-1.5 h-2 overflow-hidden rounded-full border border-[var(--line)] bg-[var(--ivory)]"
       >
         <div
-          className="h-full rounded-full transition-all duration-500"
-          style={{ width: `${value ?? 0}%`, backgroundImage: RAINBOW }}
+          className="h-full rounded-full bg-[var(--accent)] transition-all duration-500"
+          style={{ width: `${value ?? 0}%` }}
         />
       </div>
     </div>
@@ -966,29 +1056,33 @@ function ProgressPanel({ progress, onReset }: { progress: Progress; onReset: () 
   const topics = [...byTopic.values()].sort((a, b) => b.total - a.total);
 
   return (
-    <section aria-labelledby="progress-title" className={`${GLASS} overflow-hidden rounded-3xl shadow-xl shadow-slate-900/[0.05]`}>
-      <div aria-hidden className="h-1.5" style={{ backgroundImage: RAINBOW }} />
-      <div className="p-6">
+    <section aria-labelledby="progress-record-title" className="ws-surface overflow-hidden rounded-xl">
+      <div className="p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="progress-title" className="flex items-center gap-2 text-xl font-bold tracking-tight">
-            <TrendingUp className="h-5 w-5 text-violet-700" /> Your progress
-          </h2>
+          <div>
+            <p className="ws-label">Learning record</p>
+            <h2 id="progress-record-title" className="serif mt-1 flex items-center gap-2 text-2xl leading-tight">
+              <TrendingUp className="h-5 w-5 text-[var(--accent-ink)]" aria-hidden />
+              What the council has noticed
+            </h2>
+          </div>
           <div className="flex items-center gap-2">
-            <span className="rounded-full bg-violet-100 px-3 py-1 text-xs font-bold text-violet-900">
+            <span className="rounded-full border border-[var(--line)] bg-[var(--ivory)] px-3 py-1 text-xs font-bold text-[var(--ink)]">
               Difficulty: {LEVEL_LABEL[progress.level]}
             </span>
             <button
               type="button"
               onClick={onReset}
               disabled={empty && progress.level === "medium"}
-              className={`flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-semibold shadow transition hover:-translate-y-0.5 hover:shadow-lg disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
+              className="ws-btn ws-btn-secondary min-h-9 px-3 py-1.5 text-xs"
             >
-              <Trash2 className="h-3.5 w-3.5" /> Reset
+              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+              Reset
             </button>
           </div>
         </div>
 
-        <div className="mt-5 grid gap-5 sm:grid-cols-2">
+        <div className="mt-6 grid gap-5 sm:grid-cols-3">
           <Bar
             label="Quiz accuracy"
             value={pct(progress.quizCorrect, progress.quizAttempts)}
@@ -1007,13 +1101,14 @@ function ProgressPanel({ progress, onReset }: { progress: Progress; onReset: () 
         </div>
 
         {progress.guesses > 0 && (
-          <p className="mt-3 text-xs text-slate-700">
-            {progress.guesses} quiz answer{progress.guesses === 1 ? "" : "s"} flagged as guesses — worth revisiting.
+          <p className="mt-4 text-xs text-[var(--muted)]">
+            {progress.guesses} quiz answer{progress.guesses === 1 ? "" : "s"} flagged as guesses — worth
+            revisiting.
           </p>
         )}
 
         {topics.length > 0 && (
-          <div className="mt-6 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-lg">
+          <div className="mt-6 rounded-xl border border-[var(--line)] bg-white p-4">
             <h3 className="text-sm font-bold">By topic</h3>
             <ul className="mt-3 space-y-3">
               {topics.map((t) => (
@@ -1030,25 +1125,27 @@ function ProgressPanel({ progress, onReset }: { progress: Progress; onReset: () 
         )}
 
         {empty ? (
-          <p className="mt-6 rounded-2xl bg-violet-50 p-4 text-sm text-violet-950">
-            Nothing tracked yet — get a quiz question wrong (or explain your reasoning in the Socratic
-            Tutor) and the council will start mapping what to work on. Saved in this browser only.
+          <p className="mt-6 rounded-xl border border-dashed border-[var(--line-strong)] bg-[var(--ivory)]/60 p-4 text-sm leading-relaxed text-[var(--muted)]">
+            Nothing tracked yet — get a quiz question wrong (or explain your reasoning in the Socratic Tutor)
+            and the council will start mapping what to work on. Saved in this browser only.
           </p>
         ) : (
           <div className="mt-6 grid gap-4 md:grid-cols-2">
-            <div className="rounded-2xl border border-slate-200/80 border-l-4 border-l-rose-500 bg-white p-4 shadow-sm sm:p-5">
+            <div className="rounded-xl border border-[var(--line)] border-l-2 border-l-[var(--bad)] bg-white p-4 sm:p-5">
               <h3 className="text-sm font-bold">Still struggling with</h3>
               {open.length === 0 ? (
-                <p className="mt-2 text-sm text-slate-700">Nothing open — nice 🎉</p>
+                <p className="mt-2 text-sm text-[var(--good)]">Nothing open — nice work.</p>
               ) : (
-                <ul className="mt-2 space-y-2">
+                <ul className="mt-3 space-y-2">
                   {open.map((m) => (
                     <li key={m.key} className="flex flex-wrap items-center gap-2 text-sm">
                       <span className="font-medium">{m.label}</span>
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">{m.topic}</span>
+                      <span className="rounded-full bg-[var(--ivory)] px-2 py-0.5 text-xs text-[var(--muted)]">
+                        {m.topic || "General"}
+                      </span>
                       {m.count >= 2 && (
-                        <span className="rounded-full bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-900">
-                          🔁 recurring ×{m.count}
+                        <span className="rounded-full bg-[var(--bad-wash)] px-2 py-0.5 text-xs font-bold text-[var(--bad)]">
+                          Recurring ×{m.count}
                         </span>
                       )}
                     </li>
@@ -1056,17 +1153,21 @@ function ProgressPanel({ progress, onReset }: { progress: Progress; onReset: () 
                 </ul>
               )}
             </div>
-            <div className="rounded-2xl border border-slate-200/80 border-l-4 border-l-emerald-500 bg-white p-4 shadow-sm sm:p-5">
+            <div className="rounded-xl border border-[var(--line)] border-l-2 border-l-[var(--good)] bg-white p-4 sm:p-5">
               <h3 className="text-sm font-bold">Improved after follow-up</h3>
               {improved.length === 0 ? (
-                <p className="mt-2 text-sm text-slate-700">Answer a targeted follow-up correctly to clear one.</p>
+                <p className="mt-2 text-sm text-[var(--muted)]">
+                  Answer a targeted follow-up correctly to clear one.
+                </p>
               ) : (
-                <ul className="mt-2 space-y-2">
+                <ul className="mt-3 space-y-2">
                   {improved.map((m) => (
                     <li key={m.key} className="flex flex-wrap items-center gap-2 text-sm">
-                      <Check className="h-4 w-4 text-emerald-600" />
+                      <Check className="h-4 w-4 shrink-0 text-[var(--good)]" aria-hidden />
                       <span className="font-medium">{m.label}</span>
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">{m.topic}</span>
+                      <span className="rounded-full bg-[var(--ivory)] px-2 py-0.5 text-xs text-[var(--muted)]">
+                        {m.topic || "General"}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -1091,49 +1192,55 @@ function HistoryDrawer({
   const [open, setOpen] = useState(false);
 
   return (
-    <div className={`${GLASS} mt-4 rounded-2xl shadow-lg`}>
+    <div className="ws-surface mt-4 rounded-xl">
       <button
         type="button"
         aria-expanded={open}
         aria-controls="past-sessions"
         onClick={() => setOpen((o) => !o)}
-        className={`flex w-full items-center justify-between rounded-2xl px-4 py-3 text-left font-semibold transition hover:bg-violet-50/60 ${FOCUS}`}
+        className="flex w-full items-center justify-between rounded-xl px-4 py-3 text-left text-sm font-semibold transition-colors hover:bg-[var(--accent-wash)]/50"
       >
         <span className="flex items-center gap-2">
-          <History className="h-4 w-4 text-violet-700" /> Past sessions
-          <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs text-violet-900">{sessions.length}</span>
+          <History className="h-4 w-4 text-[var(--accent-ink)]" aria-hidden />
+          Past sessions
+          <span className="rounded-full border border-[var(--line)] bg-[var(--ivory)] px-2 py-0.5 text-xs font-bold text-[var(--muted)]">
+            {sessions.length}
+          </span>
         </span>
-        <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
 
       {open && (
-        <div id="past-sessions" className="border-t border-slate-200/80 p-4">
+        <div id="past-sessions" className="border-t border-[var(--line)] p-4">
           {sessions.length === 0 ? (
-            <p className="text-sm text-slate-700">
+            <p className="text-sm leading-relaxed text-[var(--muted)]">
               No sessions yet — generate a study pack and it will be saved here, in this browser only.
             </p>
           ) : (
             <>
               <ul className="space-y-2">
                 {sessions.map((s) => {
-                  const okCount = [s.pack.summary, s.pack.tutor, s.pack.quiz, s.pack.analogy].filter((a) => a.ok).length;
+                  const okCount = [s.pack.summary, s.pack.tutor, s.pack.quiz, s.pack.analogy].filter(
+                    (a) => a.ok,
+                  ).length;
                   return (
                     <li
                       key={s.id}
-                      className="group flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white p-3 shadow transition hover:-translate-y-0.5 hover:shadow-lg"
+                      className="group flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--line)] bg-white p-3"
                     >
                       <div className="min-w-0">
-                        <p className="truncate font-semibold">{s.topic}</p>
-                        <p className="text-xs text-slate-600">
+                        <p className="truncate text-sm font-semibold">{s.topic}</p>
+                        <p className="text-xs text-[var(--muted)]">
                           {new Date(s.createdAt).toLocaleString()} · {okCount}/4 agents
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => onOpen(s)}
-                        className={`flex items-center gap-1.5 rounded-lg bg-slate-950 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-violet-900 ${FOCUS}`}
+                        className="ws-btn ws-btn-primary min-h-9 px-3 py-1.5 text-xs"
                       >
-                        Open <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                        Open
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden />
                       </button>
                     </li>
                   );
@@ -1142,9 +1249,10 @@ function HistoryDrawer({
               <button
                 type="button"
                 onClick={onClear}
-                className={`mt-3 flex items-center gap-1.5 text-xs font-semibold text-rose-700 hover:underline ${FOCUS}`}
+                className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-[var(--bad)] hover:underline"
               >
-                <Trash2 className="h-3.5 w-3.5" /> Clear all sessions
+                <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                Clear all sessions
               </button>
             </>
           )}
@@ -1154,134 +1262,85 @@ function HistoryDrawer({
   );
 }
 
-function SectionLabel({ id }: { id: AgentId }) {
-  const agent = getAgent(id);
-  const Icon = agent.icon;
-  return (
-    <div className="mb-4 flex items-center gap-3">
-      <span className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm ${agent.gradient}`}>
-        <Icon className="h-5 w-5" />
-      </span>
-      <span>
-        <span className="block text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">AI Council</span>
-        <h3 className="text-base font-bold tracking-tight text-slate-950">{agent.label}</h3>
-      </span>
-    </div>
-  );
-}
-
-function Bullets({ items }: { items: string[] }) {
-  return (
-    <ul className="mt-4 space-y-2">
-      {items.map((item) => (
-        <li key={item} className="flex gap-2 text-sm text-slate-800">
-          <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-          {item}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function SectionTitle({ badge, title, sub }: { badge: string; title: string; sub: string }) {
-  return (
-    <div className="mb-10 text-center">
-      <span className="inline-block rounded-full bg-violet-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-violet-800">
-        {badge}
-      </span>
-      <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{title}</h2>
-      <p className="mx-auto mt-2 max-w-xl text-slate-700">{sub}</p>
-    </div>
-  );
-}
+/* ------------------------------------------------------------------ */
+/* How it works content                                                */
+/* ------------------------------------------------------------------ */
 
 const FEATURES = [
   {
-    emoji: "🧠",
+    icon: Lightbulb,
     title: "Understand, don't memorize",
-    stripe: "border-l-violet-600",
     items: ["Key ideas boiled down to 5 bullets", "Works on a topic name or pages of notes", "Plain language, no jargon walls"],
   },
   {
-    emoji: "🎯",
+    icon: Target,
     title: "Practice that pushes back",
-    stripe: "border-l-fuchsia-500",
     items: ["Socratic questions with hidden hints", "Instant-feedback multiple-choice quiz", "Retry until it sticks"],
   },
   {
-    emoji: "💡",
+    icon: BookOpen,
     title: "Ideas that stick",
-    stripe: "border-l-cyan-400",
     items: ["One memorable analogy for the hardest concept", "Shows where the analogy breaks down", "Four agents working in parallel"],
   },
 ];
 
 const BENTO_AGENTS = [
-  { icon: BookOpen, name: "Summarizer", model: "gemma-4-31b-it:free", text: "Extracts the key concepts into a 5-bullet study summary.", color: "border-l-violet-600" },
-  { icon: MessageCircleQuestion, name: "Socratic Tutor", model: "nemotron-3.5-lightning:free", text: "Three step-by-step questions — hints stay hidden until you ask.", color: "border-l-fuchsia-500" },
-  { icon: ListChecks, name: "Quiz Master", model: "gemma-4-31b-it:free", text: "Three multiple-choice questions with explanations.", color: "border-l-cyan-400" },
-  { icon: Lightbulb, name: "Analogy", model: "openrouter/free", text: "The hardest concept, explained with a pop-culture analogy.", color: "border-l-amber-400" },
+  { id: "summary" as const, model: "gemma-4-31b-it:free" },
+  { id: "tutor" as const, model: "nemotron-3.5-lightning:free" },
+  { id: "quiz" as const, model: "gemma-4-31b-it:free" },
+  { id: "analogy" as const, model: "openrouter/free" },
 ];
 
 const TERMINAL_LINES = [
-  { c: "text-slate-400", t: "$ TraceLearn --topic \"Bernoulli's principle\"" },
-  { c: "text-cyan-300", t: "[council] dispatching 4 agents in parallel…" },
-  { c: "text-violet-300", t: "[summarizer] ✓ 5 key concepts extracted" },
-  { c: "text-fuchsia-300", t: "[tutor]      ✓ 3 Socratic questions ready" },
-  { c: "text-amber-300", t: "[quiz]       ✓ 3 questions validated" },
-  { c: "text-emerald-300", t: "[analogy]    ✓ analogy drafted" },
-  { c: "text-white", t: "[council] study pack ready ✨" },
+  { c: "text-[var(--muted)]", t: '$ TraceLearn --topic "Bernoulli\'s principle"' },
+  { c: "text-sky-300", t: "[council] dispatching 4 agents in parallel…" },
+  { c: "text-amber-300", t: "[summarizer] ✓ 5 key concepts extracted" },
+  { c: "text-emerald-300", t: "[tutor]      ✓ 3 Socratic questions ready" },
+  { c: "text-cyan-300", t: "[quiz]       ✓ 3 questions validated" },
+  { c: "text-rose-300", t: "[analogy]    ✓ analogy drafted" },
+  { c: "text-[var(--ivory)]", t: "[council] study pack ready" },
 ];
 
-
-type ViewId = "home" | "study" | "quiz" | "tutor" | "wellbeing" | "progress" | "how";
-
-const VIEWS: { id: ViewId; label: string; icon: typeof BookOpen }[] = [
-  { id: "home", label: "Home", icon: HomeIcon },
-  { id: "study", label: "Study", icon: BookOpen },
-  { id: "quiz", label: "Quizzes", icon: ListChecks },
-  { id: "tutor", label: "Tutor", icon: MessageCircleQuestion },
-  { id: "wellbeing", label: "Well-being", icon: Heart },
-  { id: "progress", label: "Progress", icon: TrendingUp },
-  { id: "how", label: "How it works", icon: Lightbulb },
-];
-const VIEW_IDS = VIEWS.map((v) => v.id);
-
-function viewFromHash(hash: string): ViewId | null {
-  const id = hash.replace(/^#/, "");
-  return VIEW_IDS.find((v) => v === id) ?? null;
-}
-
-function ViewHeading({ id, title, sub }: { id: ViewId; title: string; sub: string }) {
+function BentoAgent({ agent }: { agent: (typeof BENTO_AGENTS)[number] }) {
+  const meta = getAgent(agent.id);
+  const Icon = meta.icon;
   return (
-    <div className="mb-5">
-      <h2 id={`view-${id}-title`} tabIndex={-1} className="text-2xl font-bold tracking-tight text-slate-950 outline-none sm:text-3xl">
-        {title}
-      </h2>
-      <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600">{sub}</p>
-    </div>
+    <article className="ws-surface rounded-xl p-5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--ink)] text-[var(--ivory)]">
+          <Icon className="h-4 w-4" aria-hidden />
+        </span>
+        <span className="truncate rounded-full border border-[var(--line)] bg-[var(--ivory)] px-2.5 py-1 font-mono text-[10px] text-[var(--muted)]">
+          {agent.model}
+        </span>
+      </div>
+      <h3 className="mt-4 text-base font-bold">{meta.label}</h3>
+      <p className="mt-1 text-sm leading-relaxed text-[var(--muted)]">{meta.description}</p>
+    </article>
   );
 }
 
-function NeedPack({ what, onGo }: { what: string; onGo: () => void }) {
+function AgentStatusBadge({ status }: { status: "ready" | "failed" | "working" | "idle" }) {
+  const map = {
+    ready: { cls: "text-[var(--good)]", text: "Ready", Icon: CheckCircle2 },
+    failed: { cls: "text-[var(--bad)]", text: "Failed", Icon: XCircle },
+    working: { cls: "text-[var(--accent-ink)]", text: "Working", Icon: Loader2 },
+    idle: { cls: "text-[var(--muted)]", text: "Not built", Icon: Sparkles },
+  }[status];
+  const Icon = map.Icon;
   return (
-    <div className={`${GLASS} rounded-3xl p-8 text-center shadow-xl shadow-slate-900/[0.04]`}>
-      <p className="text-lg font-bold text-slate-950">No study pack yet</p>
-      <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">
-        Generate a study pack from your notes first — then {what} will appear here.
-      </p>
-      <button
-        type="button"
-        onClick={onGo}
-        className={`group mx-auto mt-5 flex items-center gap-2 rounded-2xl bg-slate-950 px-5 py-3 font-semibold text-white shadow-xl transition hover:-translate-y-0.5 hover:bg-violet-900 ${FOCUS}`}
-      >
-        Go to Study <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-      </button>
-    </div>
+    <span className={`inline-flex shrink-0 items-center gap-1 text-[10px] font-bold uppercase tracking-wide ${map.cls}`}>
+      <Icon className={`h-3 w-3 ${status === "working" ? "animate-spin" : ""}`} aria-hidden />
+      {map.text}
+    </span>
   );
 }
 
-export default function Home() {
+/* ------------------------------------------------------------------ */
+/* Page                                                                */
+/* ------------------------------------------------------------------ */
+
+export default function WorkspacePage() {
   const [material, setMaterial] = useState("");
   // The notes the current pack was built from. Diagnoses use these, even if the textarea is edited.
   const [packMaterial, setPackMaterial] = useState("");
@@ -1293,7 +1352,9 @@ export default function Home() {
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [council, setCouncil] = useState<CouncilState>(startCouncil);
   const [error, setError] = useState("");
-  const [view, setView] = useState<ViewId>("home");
+  const [view, setView] = useState<WorkspaceViewId>("dashboard");
+  const [agent, setAgent] = useState<AgentId>("summary");
+  const [retrying, setRetrying] = useState<AgentId | null>(null);
   // 1 = the new view sits to the right of the old one, -1 = left. Drives the slide direction.
   const [dir, setDir] = useState<1 | -1>(1);
   const [progress, setProgress] = useState<Progress>(EMPTY_PROGRESS);
@@ -1305,7 +1366,6 @@ export default function Home() {
   const [packContext, setPackContext] = useState<LearningContext | undefined>(undefined);
   const seen = useRef(new Set<string>());
 
-  // localStorage only exists in the browser, so load it after the first render.
   useEffect(() => {
     const onScroll = () => setShowTop(window.scrollY > 360);
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -1316,17 +1376,22 @@ export default function Home() {
     const id = window.setTimeout(() => {
       setProgress(loadProgress());
       setSessions(loadSessions());
-      const fromHash = viewFromHash(window.location.hash);
-      if (fromHash) setView(fromHash);
+      const parsed = parseHash(window.location.hash);
+      if (parsed) {
+        if (parsed.view !== "dashboard") setView(parsed.view);
+        if (parsed.agent) setAgent(parsed.agent);
+      }
       setHydrated(true);
     }, 0);
     // Browser Back/Forward move between views, because every view change adds a history entry.
     const onPop = () => {
-      const next = viewFromHash(window.location.hash) ?? "home";
+      const parsed = parseHash(window.location.hash) ?? { view: "dashboard" as WorkspaceViewId };
+      const next = parsed.view;
       setView((prev) => {
         setDir(VIEW_IDS.indexOf(next) >= VIEW_IDS.indexOf(prev) ? 1 : -1);
         return next;
       });
+      if (parsed.agent) setAgent(parsed.agent);
     };
     window.addEventListener("popstate", onPop);
     return () => {
@@ -1336,7 +1401,7 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    document.title = `${VIEWS.find((v) => v.id === view)?.label ?? "Study"} · TraceLearn`;
+    document.title = `${VIEWS.find((v) => v.id === view)?.label ?? "Dashboard"} · TraceLearn`;
   }, [view]);
 
   useEffect(() => {
@@ -1348,7 +1413,7 @@ export default function Home() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [confirmClearAll]);
 
-  function goTo(next: ViewId) {
+  function goTo(next: WorkspaceViewId) {
     if (next === view) return;
     setDir(VIEW_IDS.indexOf(next) > VIEW_IDS.indexOf(view) ? 1 : -1);
     setView(next);
@@ -1356,6 +1421,11 @@ export default function Home() {
     window.scrollTo({ top: 0 });
     // Move keyboard and screen-reader focus to the new view's heading.
     window.requestAnimationFrame(() => document.getElementById(`view-${next}-title`)?.focus());
+  }
+
+  function openAgent(id: AgentId) {
+    setAgent(id);
+    if (view !== "study") goTo("study");
   }
 
   useEffect(() => {
@@ -1380,8 +1450,8 @@ export default function Home() {
 
     try {
       // Four separate requests: each agent reports as it finishes and a slow one cannot block the rest.
-      const data = await requestStudyPack(text, requestContext, (agent, outcome) => {
-        setCouncil((prev) => ({ ...prev, [agent]: { state: outcome.state, ms: outcome.ms } }));
+      const data = await requestStudyPack(text, requestContext, (agentId, outcome) => {
+        setCouncil((prev) => ({ ...prev, [agentId]: { state: outcome.state, ms: outcome.ms } }));
       });
       if (!isStudyPack(data)) throw new Error("The server sent an unexpected response. Try again.");
 
@@ -1413,6 +1483,20 @@ export default function Home() {
     }
   }
 
+  async function retryAgent(id: AgentId) {
+    if (!pack || retrying) return;
+    setRetrying(id);
+    setCouncil((prev) => ({ ...prev, [id]: { state: "working" } }));
+    const startedAt = nowMs();
+    const result = await requestAgent(id, packMaterial, packContext);
+    setCouncil((prev) => ({
+      ...prev,
+      [id]: { state: result.ok ? "done" : "failed", ms: Math.max(1, nowMs() - startedAt) },
+    }));
+    setPack((prev) => (prev ? ({ ...prev, [id]: result } as StudyPack) : prev));
+    setRetrying(null);
+  }
+
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     void runStudy(material);
@@ -1427,6 +1511,7 @@ export default function Home() {
     setTopic(session.topic);
     setPack(session.pack);
     setPackId((n) => n + 1);
+    setAgent("summary");
   }
 
   /* ---- adaptive loop ---- */
@@ -1544,307 +1629,66 @@ export default function Home() {
     setProgress(EMPTY_PROGRESS);
   }
 
-  const quizAccuracy = pct(progress.quizCorrect, progress.quizAttempts);
   const openGaps = progress.misconceptions.filter((item) => !item.resolved).length;
+  const studyContextText = [
+    packContext?.subject ?? context.subject,
+    packContext?.level ?? context.level,
+    packContext?.topicHint ?? context.topicHint ?? topic,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  function focusGenerator() {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.setTimeout(() => document.getElementById("material")?.focus(), 250);
+  }
 
   return (
-    <div className={`${font.className} relative isolate min-h-screen overflow-hidden bg-white text-black`}>
-      {/* Atmosphere: dot grid + glowing orbs */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute inset-0" style={DOT_GRID} />
-        <div className="absolute -left-32 -top-32 h-96 w-96 rounded-full bg-violet-500/30 blur-3xl" />
-        <div className="absolute right-[-8rem] top-40 h-96 w-96 rounded-full bg-fuchsia-500/25 blur-3xl" />
-        <div className="absolute left-1/4 top-[55rem] h-96 w-96 rounded-full bg-cyan-400/25 blur-3xl" />
-        <div className="absolute right-0 top-[95rem] h-96 w-96 rounded-full bg-amber-300/30 blur-3xl" />
-        <div className="absolute -left-20 top-[130rem] h-96 w-96 rounded-full bg-pink-500/20 blur-3xl" />
-      </div>
-
-      {/* Nav */}
-      <header className="sticky top-3 z-30 mx-auto mt-3 max-w-6xl px-4">
-        <nav
-          aria-label="Main"
-          className={`${GLASS} flex items-center justify-between gap-2 rounded-2xl px-3 py-2 shadow-lg shadow-slate-900/[0.06] sm:px-4`}
-        >
-          <button
-            type="button"
-            onClick={() => goTo("home")}
-            className={`flex shrink-0 items-center gap-2 rounded-xl font-bold text-slate-950 ${FOCUS}`}
-            aria-label="TraceLearn home"
-          >
-            <span className="rounded-xl bg-gradient-to-br from-violet-700 to-fuchsia-600 p-1.5 text-white shadow-md shadow-violet-700/20">
-              <GraduationCap className="h-4 w-4" />
-            </span>
-            <span className="hidden sm:inline">TraceLearn</span>
-          </button>
-          <div className="no-scrollbar -mr-1 flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-xl bg-slate-100/70 p-1">
-            {VIEWS.map(({ id, label, icon: Icon }) => {
-              const active = view === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  aria-label={label}
-                  title={label}
-                  aria-current={active ? "page" : undefined}
-                  onClick={() => goTo(id)}
-                  className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-semibold transition sm:px-3 ${FOCUS} ${
-                    active
-                      ? "bg-slate-950 text-white shadow-md shadow-slate-950/20"
-                      : "text-slate-600 hover:bg-white hover:text-slate-950 hover:shadow-sm"
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                  <span className="hidden lg:inline">{label}</span>
-                  {id === "progress" && progress.misconceptions.some((m) => !m.resolved) && (
-                    <span aria-label="open misconceptions" className="h-1.5 w-1.5 rounded-full bg-rose-500" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </nav>
-      </header>
-
-      <main id="top" className="mx-auto max-w-6xl overflow-x-clip px-4 pb-12" style={{ "--dir": dir } as CSSProperties}>
-        {/* HOME LOBBY: the main hub for the student's learning workspace. */}
-        <div hidden={view !== "home"} className="view-enter pt-8">
-          <section className="relative overflow-hidden rounded-[2rem] border border-violet-300/40 bg-slate-950 p-6 text-white shadow-2xl shadow-violet-950/20 sm:p-10">
-            <div aria-hidden className="hero-grid pointer-events-none absolute inset-0" />
-            <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full bg-fuchsia-500/25 blur-3xl" />
-            <div aria-hidden className="pointer-events-none absolute -bottom-28 left-1/4 h-72 w-72 rounded-full bg-cyan-400/20 blur-3xl" />
-            <div aria-hidden className="pointer-events-none absolute right-1/3 top-10 h-40 w-40 rounded-full bg-violet-500/25 blur-3xl" />
-            <div className="relative z-10 grid items-center gap-8 lg:grid-cols-[1.15fr_0.85fr]">
-              <div>
-                <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-violet-100 backdrop-blur">
-                  <Sparkles className="h-3.5 w-3.5" /> Your learning space
-                </span>
-                <h1 className="mt-5 text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl">
-                  Welcome to{" "}
-                  <GradientText
-                    colors={["#ddd6fe", "#f5d0fe", "#a5f3fc", "#ddd6fe"]}
-                    animationSpeed={9}
-                    variant="linear"
-                    className="font-bold"
-                  >
-                    TraceLearn.
-                  </GradientText>
-                </h1>
-                <BlurText
-                  text="Understand what you know, uncover what you don't, and make your next study session count — without making your whole life about studying."
-                  animateBy="words"
-                  direction="top"
-                  delay={35}
-                  stepDuration={0.28}
-                  blur={6}
-                  distance={18}
-                  className="mt-4 max-w-xl text-base leading-relaxed text-violet-100 sm:text-lg"
-                />
-                <div className="mt-7 flex flex-wrap gap-3">
-                  <button type="button" onClick={() => goTo("study")} className={`group inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-black/20 transition hover:-translate-y-0.5 hover:bg-violet-50 ${FOCUS}`}>
-                    Start studying <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                  </button>
-                  <button type="button" onClick={() => goTo("progress")} className={`inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-5 py-3 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/10 ${FOCUS}`}>
-                    View my progress <TrendingUp className="h-4 w-4" />
-                  </button>
-                </div>
-                <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-violet-200/90">
-                  <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> No sign-up</span>
-                  <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-cyan-300" /> Free models</span>
-                  <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-fuchsia-300" /> Saved in this browser</span>
-                </div>
-              </div>
-
-              <div className="relative hidden rounded-3xl border border-white/15 bg-white/[0.07] p-4 shadow-2xl backdrop-blur-md md:block">
-                <div className="flex items-center justify-between px-1 pb-3">
-                  <div>
-                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-violet-200">AI Council</p>
-                    <p className="mt-0.5 text-sm font-bold text-white">Four specialists, one pack</p>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/20 bg-emerald-400/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-200">
-                    <span className="h-1.5 w-1.5 animate-status-pulse rounded-full bg-emerald-300" /> Ready
-                  </span>
-                </div>
-                <ul className="space-y-2">
-                  {AGENTS.map((agent) => {
-                    const Icon = agent.icon;
-                    return (
-                      <li key={agent.id} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-slate-950/30 px-3 py-2.5">
-                        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm ${agent.gradient}`}>
-                          <Icon className="h-4 w-4" />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold text-white">{agent.label}</span>
-                          <span className="block truncate text-xs text-violet-200/75">{agent.role}</span>
-                        </span>
-                        <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-100/80">Parallel</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            </div>
-          </section>
-
-          <section className="mt-6 grid gap-4 sm:grid-cols-3">
-            <article className={`${GLASS} group relative overflow-hidden rounded-2xl p-5 shadow-lg shadow-slate-900/[0.04] transition hover:-translate-y-0.5 hover:shadow-xl`}>
-              <div aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-violet-600 to-indigo-500" />
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Quiz accuracy</p>
-                  <p className="mt-2 text-3xl font-bold text-slate-950">
-                    {quizAccuracy === null ? "—" : <CountUp to={quizAccuracy} suffix="%" duration={1.1} className="tabular-nums" />}
-                  </p>
-                </div>
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-100 text-violet-700"><Target className="h-5 w-5" /></span>
-              </div>
-              <p className="mt-1 text-xs text-slate-500">{progress.quizAttempts} quiz answers recorded</p>
-            </article>
-            <article className={`${GLASS} group relative overflow-hidden rounded-2xl p-5 shadow-lg shadow-slate-900/[0.04] transition hover:-translate-y-0.5 hover:shadow-xl`}>
-              <div aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-fuchsia-500 to-pink-500" />
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Open learning gaps</p>
-                  <p className="mt-2 text-3xl font-bold text-slate-950">
-                    <CountUp to={openGaps} duration={1.1} className="tabular-nums" />
-                  </p>
-                </div>
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-fuchsia-100 text-fuchsia-700"><Lightbulb className="h-5 w-5" /></span>
-              </div>
-              <p className="mt-1 text-xs text-slate-500">Misconceptions still to revisit</p>
-            </article>
-            <article className={`${GLASS} group relative overflow-hidden rounded-2xl p-5 shadow-lg shadow-slate-900/[0.04] transition hover:-translate-y-0.5 hover:shadow-xl`}>
-              <div aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-cyan-500 to-sky-500" />
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Study packs</p>
-                  <p className="mt-2 text-3xl font-bold text-slate-950">
-                    <CountUp to={sessions.length} duration={1.1} className="tabular-nums" />
-                  </p>
-                </div>
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-100 text-cyan-700"><BookOpen className="h-5 w-5" /></span>
-              </div>
-              <p className="mt-1 text-xs text-slate-500">Saved in this browser</p>
-            </article>
-          </section>
-
-          <section className="mt-10">
-            <div className="mb-4 flex items-end justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-violet-700">Your workspace</p>
-                <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-950">Where would you like to go?</h2>
-                <p className="mt-1 text-sm text-slate-500">Study, practise, and review without losing your place.</p>
-              </div>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                { id: "study" as const, icon: BookOpen, title: "Study Pack", desc: "Turn notes or a topic into a personalized study pack.", color: "text-violet-700", bg: "bg-violet-100" },
-                { id: "quiz" as const, icon: ListChecks, title: "Quiz Master", desc: "Test your understanding and explain your answers.", color: "text-cyan-700", bg: "bg-cyan-100" },
-                { id: "tutor" as const, icon: MessageCircleQuestion, title: "Socratic Tutor", desc: "Work through difficult ideas with guided questions.", color: "text-fuchsia-700", bg: "bg-fuchsia-100" },
-                { id: "progress" as const, icon: TrendingUp, title: "Learning Progress", desc: "Review quiz results and misconceptions to revisit.", color: "text-emerald-700", bg: "bg-emerald-100" },
-              ].map((item) => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => goTo(item.id)}
-                    className={`group flex flex-col rounded-3xl border border-slate-200/80 bg-white/85 p-5 text-left shadow-lg shadow-slate-900/[0.03] transition duration-200 hover:-translate-y-1 hover:border-violet-300 hover:shadow-xl ${FOCUS}`}
-                  >
-                    <span className={`inline-flex h-11 w-11 items-center justify-center rounded-2xl ${item.bg} ${item.color}`}>
-                      <Icon className="h-5 w-5" />
-                    </span>
-                    <h3 className="mt-4 text-[15px] font-bold text-slate-950">{item.title}</h3>
-                    <p className="mt-1 flex-1 text-sm leading-relaxed text-slate-600">{item.desc}</p>
-                    <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-violet-800">
-                      Open <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          <section className="mt-6 grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
-            <div className={`${GLASS} rounded-3xl p-5 shadow-lg shadow-slate-900/[0.04] sm:p-6`}>
-              <div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-violet-700">Pick up where you left off</p><h2 className="mt-1 text-xl font-bold">Recent study packs</h2></div><button type="button" onClick={() => goTo("study")} className={`text-sm font-bold text-violet-800 hover:text-fuchsia-700 ${FOCUS}`}>New pack →</button></div>
-              {sessions.length ? <div className="mt-4 space-y-2">{sessions.slice(0, 4).map((session) => <button key={session.id} type="button" onClick={() => { openSession(session); goTo("study"); }} className={`flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200/70 bg-white/70 p-3 text-left transition hover:border-violet-300 hover:bg-violet-50 ${FOCUS}`}><span className="min-w-0"><span className="block truncate text-sm font-semibold">{session.topic}</span><span className="mt-0.5 block text-xs text-slate-500">{new Date(session.createdAt).toLocaleDateString()}</span></span><ArrowRight className="h-4 w-4 shrink-0 text-violet-700" /></button>)}</div> : <div className="mt-4 rounded-xl border border-dashed border-violet-200 bg-violet-50/70 p-5"><p className="font-semibold">Your study space is ready.</p><p className="mt-1 text-sm text-slate-600">Generate your first StudyPack and it will appear here for quick access.</p><button type="button" onClick={() => goTo("study")} className={`mt-3 inline-flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white ${FOCUS}`}>Create a study pack <ArrowRight className="h-4 w-4" /></button></div>}
-            </div>
-            <div className="flex flex-col rounded-3xl border border-emerald-200/70 bg-gradient-to-br from-emerald-50 via-white to-cyan-50 p-5 shadow-lg shadow-emerald-900/[0.04] sm:p-6">
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white text-emerald-700 shadow-sm ring-1 ring-emerald-100"><Heart className="h-5 w-5" /></span>
-              <p className="mt-4 text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-800">A gentle reminder</p>
-              <h2 className="mt-1 text-xl font-bold text-slate-950">Progress isn&apos;t measured by hours alone.</h2>
-              <p className="mt-2 flex-1 text-sm leading-relaxed text-slate-600">A focused session, a corrected misconception, or taking a needed break can all be meaningful steps. Make a plan that works with your day, not against it.</p>
-              <button type="button" onClick={() => goTo("how")} className={`mt-4 inline-flex items-center gap-2 text-sm font-bold text-emerald-900 hover:text-emerald-700 ${FOCUS}`}>Explore how TraceLearn works <ArrowRight className="h-4 w-4" /></button>
-            </div>
-          </section>
+    <>
+      <WorkspaceShell view={view} dir={dir} openGaps={openGaps} onNavigate={goTo}>
+        {/* DASHBOARD */}
+        <div hidden={view !== "dashboard"} className="view-enter">
+          <Dashboard
+            progress={progress}
+            sessions={sessions}
+            pack={pack}
+            topic={topic}
+            contextSubject={context.subject}
+            onNavigate={goTo}
+            onOpenAgent={openAgent}
+            onOpenSession={(session) => {
+              const match = sessions.find((s) => s.id === session.id) ?? session;
+              openSession(match);
+              goTo("study");
+            }}
+          />
         </div>
 
-        {/* STUDY view: hero + generator + summary and analogy. */}
+        {/* AI COUNCIL WORKSPACE */}
         <div hidden={view !== "study"} className="view-enter">
-        {/* Hero */}
-        <section className="relative mt-6 overflow-hidden rounded-[2rem] border border-violet-200/60 bg-gradient-to-br from-violet-50 via-white to-fuchsia-50/70 px-6 py-10 text-center shadow-sm sm:px-10 sm:py-12">
-          <div aria-hidden className="pointer-events-none absolute -left-20 -top-24 h-56 w-56 rounded-full bg-violet-300/25 blur-3xl" />
-          <div aria-hidden className="pointer-events-none absolute -bottom-24 -right-16 h-56 w-56 rounded-full bg-fuchsia-300/25 blur-3xl" />
-          <div className="relative mx-auto max-w-3xl">
-            <span className="inline-flex items-center gap-2 rounded-full border border-fuchsia-200 bg-white/80 px-4 py-1.5 text-xs font-bold text-fuchsia-900 shadow-sm backdrop-blur">
-              <Sparkles className="h-3.5 w-3.5" /> Built for Ryze Hacks 2026 — AI in Education
-            </span>
-            <h1 className="mx-auto mt-5 max-w-3xl text-3xl font-bold leading-[1.08] tracking-tight text-slate-950 sm:text-5xl">
-              It&apos;s not cramming harder —{" "}
-              <GradientText
-                colors={["#6d28d9", "#c026d3", "#0891b2", "#6d28d9"]}
-                animationSpeed={10}
-                variant="linear"
-                className="font-bold"
-              >
-                it&apos;s studying smarter.
-              </GradientText>
+          <header className="ws-rise border-b border-[var(--line)] pb-6">
+            <p className="ws-label">Study workspace</p>
+            <h1
+              id="view-study-title"
+              tabIndex={-1}
+              className="serif mt-2 text-[clamp(2rem,4.4vw,3rem)] leading-[1.04] tracking-[-0.02em] outline-none"
+            >
+              AI Council
             </h1>
-            <BlurText
-              text="Paste your notes — or just a topic. Four AI agents team up to summarize, quiz, question, and explain it. One click, zero fluff."
-              animateBy="words"
-              direction="top"
-              delay={30}
-              stepDuration={0.25}
-              blur={5}
-              distance={16}
-              className="mx-auto mt-4 max-w-xl justify-center text-base leading-relaxed text-slate-600 sm:text-lg"
-            />
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-              <a
-                href="#generator"
-                className={`group inline-flex items-center gap-2 rounded-xl bg-slate-950 px-5 py-3 text-sm font-bold text-white shadow-xl shadow-slate-950/15 transition hover:-translate-y-0.5 hover:bg-violet-900 ${FOCUS}`}
-              >
-                Build my study pack
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-              </a>
-              <button
-                type="button"
-                onClick={() => goTo("how")}
-                className={`rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-800 shadow-sm transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md ${FOCUS}`}
-              >
-                Meet the council
-              </button>
-            </div>
-            <div className="mt-5 flex flex-wrap justify-center gap-2 text-xs font-semibold">
-              <span className="rounded-full border border-violet-200 bg-white/80 px-3 py-1 text-violet-900">4 agents</span>
-              <span className="rounded-full border border-emerald-200 bg-white/80 px-3 py-1 text-emerald-900">Free models</span>
-              <span className="rounded-full border border-amber-200 bg-white/80 px-3 py-1 text-amber-900">No sign-up</span>
-              <span className="rounded-full border border-cyan-200 bg-white/80 px-3 py-1 text-cyan-900">1 click</span>
-            </div>
-          </div>
-        </section>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--muted)] sm:text-[15px]">
+              Give the council your notes or a topic. Four agents work on the same material — pick a tool on
+              the left to read its output.
+            </p>
+          </header>
 
-        {/* Generator */}
-        <section id="generator" className="scroll-mt-24">
-          <form onSubmit={onSubmit} className={`${GLASS} overflow-hidden rounded-3xl shadow-xl shadow-violet-950/[0.06]`}>
-            <div aria-hidden className="h-1.5" style={{ backgroundImage: RAINBOW }} />
-            <div className="p-4 sm:p-6">
+          {/* Generator */}
+          <section id="generator" className="mt-5 scroll-mt-20">
+            <form onSubmit={onSubmit} className="ws-surface p-4 sm:p-6">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <label htmlFor="material" className="text-[15px] font-bold text-slate-950">
+                <label htmlFor="material" className="text-[15px] font-bold text-[var(--ink)]">
                   Paste your notes or type a topic
                 </label>
-                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-slate-500">
+                <span className="rounded-full border border-[var(--line)] bg-[var(--ivory)] px-2.5 py-1 text-[11px] font-semibold tabular-nums text-[var(--muted)]">
                   {material.length.toLocaleString("en-US")} / {MAX_INPUT_CHARS.toLocaleString("en-US")}
                 </span>
               </div>
@@ -1855,13 +1699,14 @@ export default function Home() {
                 maxLength={MAX_INPUT_CHARS}
                 rows={6}
                 placeholder="e.g. Newton's third law — or a page of your biology notes"
-                className={`w-full resize-y rounded-2xl border border-slate-200 bg-white p-4 text-[15px] leading-relaxed text-slate-900 shadow-inner outline-none transition placeholder:text-slate-400 hover:border-violet-300 focus:border-violet-600 focus:ring-4 focus:ring-violet-100 ${FOCUS}`}
+                className="ws-field w-full resize-y p-4 text-[15px] leading-relaxed"
               />
 
               <ContextPicker value={context} onChange={setContext} disabled={loading} />
 
-              <p className="mb-2 mt-4 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                <Zap className="h-3.5 w-3.5 text-amber-500" /> One-click demos — each builds a full study pack
+              <p className="ws-label mb-2 mt-4 flex items-center gap-1.5">
+                <Zap className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden />
+                One-click demos — each builds a full study pack
               </p>
               <div className="flex flex-wrap gap-2">
                 {PRESETS.map((preset) => (
@@ -1870,10 +1715,10 @@ export default function Home() {
                     type="button"
                     disabled={loading}
                     onClick={() => void runStudy(preset.text)}
-                    className={`group flex items-center gap-1.5 rounded-full border border-violet-200/70 bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-900 transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-100 hover:shadow-md disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
+                    className="ws-btn ws-btn-secondary min-h-9 px-3 py-1.5 text-xs font-semibold"
                   >
                     {preset.label}
-                    <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1" />
+                    <ArrowRight className="h-3 w-3" aria-hidden />
                   </button>
                 ))}
               </div>
@@ -1881,212 +1726,345 @@ export default function Home() {
               <button
                 type="submit"
                 disabled={loading || material.trim().length < 3}
-                className={`group mt-5 flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-slate-950 via-violet-900 to-fuchsia-800 bg-[length:200%_100%] bg-left py-3.5 font-bold text-white shadow-xl shadow-violet-950/15 transition-all duration-300 hover:-translate-y-0.5 hover:bg-right hover:shadow-2xl disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}
+                className="ws-btn ws-btn-primary mt-5 min-h-12 w-full px-5 py-3 text-sm"
               >
-                {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}
-                {loading ? "The council is meeting…" : "Generate Study Pack"}
-                {!loading && <ArrowRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />}
+                {loading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                ) : (
+                  <Sparkles className="h-4 w-4" aria-hidden />
+                )}
+                {loading ? "The council is meeting…" : "Generate study pack"}
+                {!loading && <ArrowRight className="h-4 w-4" aria-hidden />}
               </button>
-            </div>
-          </form>
+            </form>
+          </section>
 
-          <HistoryDrawer sessions={sessions} onOpen={openSession} onClear={() => setConfirmClearAll(true)} />
+          <HistoryDrawer
+            sessions={sessions}
+            onOpen={(session) => {
+              openSession(session);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            onClear={() => setConfirmClearAll(true)}
+          />
 
           {error && (
             <div
               role="alert"
-              className="mt-4 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50/80 p-4 text-sm text-rose-900 shadow-sm"
+              className="mt-4 flex items-start gap-3 rounded-xl border border-[var(--bad)]/25 bg-[var(--bad-wash)] p-4 text-sm text-[var(--bad)]"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
               <p className="leading-relaxed">{error}</p>
             </div>
           )}
 
           {loading && <CouncilStatus council={council} />}
 
-          {pack && (
-            <div id="results" className="mt-8 scroll-mt-24">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-200/70 bg-white/85 p-3.5 text-sm text-violet-950 shadow-sm backdrop-blur">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="flex items-center gap-1.5 font-medium">
-                    <Sparkles className="h-4 w-4 text-violet-600" /> Pack ready. Practise it in its own space:
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => downloadPackMarkdown(pack, topic || packMaterial)}
-                    className={`rounded-lg border border-violet-200 bg-white px-3 py-1.5 text-xs font-semibold text-violet-900 transition hover:bg-violet-50 ${FOCUS}`}
-                  >
-                    Export Markdown
-                  </button>
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => goTo("quiz")}
-                    className={`flex items-center gap-1.5 rounded-xl bg-slate-950 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-violet-900 ${FOCUS}`}
-                  >
-                    <ListChecks className="h-4 w-4" /> Quizzes
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => goTo("tutor")}
-                    className={`flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-sm transition hover:border-violet-300 ${FOCUS}`}
-                  >
-                    <MessageCircleQuestion className="h-4 w-4" /> Tutor
-                  </button>
-                </div>
+          {/* Council workspace: agent tools + output */}
+          <section className="mt-7 grid gap-5 lg:grid-cols-[232px_minmax(0,1fr)]" aria-label="AI Council workspace">
+            <aside aria-label="Council agents">
+              <p className="ws-label mb-2">Agents</p>
+              <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
+                {AGENTS.map((meta) => {
+                  const Icon = meta.icon;
+                  const active = agent === meta.id;
+                  const result = pack ? pack[meta.id] : null;
+                  const member = council[meta.id];
+                  const status: "ready" | "failed" | "working" | "idle" =
+                    member.state === "working" && (loading || retrying === meta.id)
+                      ? "working"
+                      : result
+                        ? result.ok
+                          ? "ready"
+                          : "failed"
+                        : "idle";
+                  return (
+                    <button
+                      key={meta.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setAgent(meta.id)}
+                      className={`flex items-center gap-3 rounded-lg border p-3 text-left transition ${
+                        active
+                          ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--ivory)]"
+                          : "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--line-strong)] hover:bg-white"
+                      }`}
+                    >
+                      <span
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white ${meta.solid}`}
+                      >
+                        <Icon className="h-4 w-4" aria-hidden />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold leading-tight">{meta.label}</span>
+                        <span
+                          className={`mt-0.5 block truncate text-[11px] leading-tight ${
+                            active ? "text-[var(--ivory)]/65" : "text-[var(--muted)]"
+                          }`}
+                        >
+                          {meta.role}
+                        </span>
+                        <span className="mt-1 block">
+                          <AgentStatusBadge status={status} />
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-              {(["summary", "analogy"] as const).map((id) => (
-                <div
-                  key={`${packId}-${id}`}
-                  className={`${GLASS} mt-4 rounded-3xl border-l-4 p-5 shadow-xl shadow-slate-900/[0.04] sm:p-6 ${getAgent(id).stripe}`}
-                >
-                  <SectionLabel id={id} />
-                  <AgentPanel id={id} pack={pack} adaptive={adaptive} />
-                </div>
-              ))}
+            </aside>
+
+            <div className="min-w-0">
+              {(() => {
+                const meta = getAgent(agent);
+                const Icon = meta.icon;
+                const result = pack ? pack[agent] : null;
+                return (
+                  <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex items-start gap-3">
+                      <span
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white ${meta.solid}`}
+                      >
+                        <Icon className="h-5 w-5" aria-hidden />
+                      </span>
+                      <div>
+                        <p className="ws-label">Agent tool</p>
+                        <h2 className="text-lg font-bold leading-tight">{meta.label}</h2>
+                        <p className="mt-0.5 text-xs leading-relaxed text-[var(--muted)]">{meta.description}</p>
+                      </div>
+                    </div>
+                    {pack && (
+                      <button
+                        type="button"
+                        onClick={() => downloadPackMarkdown(pack, topic || packMaterial)}
+                        className="ws-btn ws-btn-secondary min-h-9 px-3.5 py-1.5 text-xs"
+                      >
+                        Export Markdown
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {AGENTS.map((meta) => {
+                const EmptyIcon = meta.icon;
+                return (
+                  <div key={`${packId}-${meta.id}`} hidden={meta.id !== agent}>
+                    {pack ? (
+                      <div className={`ws-surface border-l-2 p-4 sm:p-6 ${meta.stripe}`}>
+                        <AgentPanel
+                          id={meta.id}
+                          pack={pack}
+                          adaptive={adaptive}
+                          retrying={retrying}
+                          onRetry={(id) => void retryAgent(id)}
+                        />
+                      </div>
+                    ) : (
+                      <div className="ws-surface flex flex-col items-center justify-center rounded-xl border-dashed px-6 py-12 text-center">
+                        <span
+                          className={`flex h-11 w-11 items-center justify-center rounded-lg text-white ${meta.solid}`}
+                        >
+                          <EmptyIcon className="h-5 w-5" aria-hidden />
+                        </span>
+                        <p className="serif mt-3 text-2xl">{meta.label} is ready</p>
+                        <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[var(--muted)]">
+                          {meta.description} Paste your notes or a topic above and generate a study pack to use
+                          this agent.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={focusGenerator}
+                          className="ws-btn ws-btn-primary mt-5 min-h-10 px-4 py-2 text-sm"
+                        >
+                          <Sparkles className="h-4 w-4" aria-hidden />
+                          {error ? "Try generating again" : "Generate a study pack"}
+                        </button>
+                        {meta.id === "tutor" && (
+                          <p className="mt-3 max-w-sm text-xs leading-relaxed text-[var(--muted)]">
+                            When a pack exists, you can answer each step and get your reasoning diagnosed.
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-          )}
-        </section>
+          </section>
         </div>
 
-        {/* QUIZ view. Kept mounted (hidden, not removed) so answers survive switching views. */}
-        <div hidden={view !== "quiz"} className="view-enter pt-10">
-          <ViewHeading id="quiz" title="Quizzes" sub="Pick an answer, then explain why. Wrong or shaky reasoning gets a Socratic question and a follow-up." />
-          {pack ? (
-            <div key={`quiz-${packId}`} className={`${GLASS} rounded-3xl border-l-4 p-4 shadow-xl shadow-slate-900/[0.04] sm:p-6 ${getAgent("quiz").stripe}`}>
-              <AgentPanel id="quiz" pack={pack} adaptive={adaptive} />
-            </div>
-          ) : (
-            <NeedPack what="your quiz" onGo={() => goTo("study")} />
-          )}
-        </div>
-
-        {/* TUTOR view */}
-        <div hidden={view !== "tutor"} className="view-enter pt-10">
-          <ViewHeading id="tutor" title="Socratic Tutor" sub="Explain your thinking in your own words. The council diagnoses the reasoning, not just the answer." />
-          {pack ? (
-            <div key={`tutor-${packId}`} className={`${GLASS} rounded-3xl border-l-4 p-4 shadow-xl shadow-slate-900/[0.04] sm:p-6 ${getAgent("tutor").stripe}`}>
-              <AgentPanel id="tutor" pack={pack} adaptive={adaptive} />
-            </div>
-          ) : (
-            <NeedPack what="your tutor questions" onGo={() => goTo("study")} />
-          )}
-        </div>
-
-        {/* PROGRESS view */}
-        {/* WELL-BEING view */}
-        <div hidden={view !== "wellbeing"} className="view-enter pt-10">
-          <ViewHeading id="wellbeing" title="Well-being & Study Pacing" sub="Optional check-ins, private reflections, sustainable study sessions, and Survival Mode." />
-          <StudentWellbeingSystem />
-        </div>
-
-        <div hidden={view !== "progress"} className="view-enter pt-10">
-          <ViewHeading id="progress" title="Your progress" sub="What the council has noticed about your thinking, saved in this browser only." />
-          <ProgressPanel progress={progress} onReset={resetProgress} />
-        </div>
-
-        {/* HOW IT WORKS view */}
-        <div hidden={view !== "how"} className="view-enter pt-10">
-          <ViewHeading id="how" title="How it works" sub="Four specialists build the pack. One diagnosis loop checks how you think." />
-        {/* Features */}
-        <section className="pt-6">
-          <SectionTitle
-            badge="Why it works"
-            title="Three ways to actually learn it"
-            sub="Reading notes again feels productive — it isn't. Active recall is."
+        {/* REASONING DIAGNOSIS */}
+        <div hidden={view !== "diagnosis"} className="view-enter">
+          <DiagnosisWorkspace
+            studyContext={studyContextText}
+            defaultQuestion={topic}
+            progress={progress}
+            onOpenAgent={openAgent}
           />
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-            {FEATURES.map((f) => (
-              <article
-                key={f.title}
-                className={`rounded-3xl border border-l-4 border-slate-200/80 bg-white p-6 shadow-lg transition duration-200 hover:-translate-y-0.5 hover:shadow-2xl ${f.stripe}`}
-              >
-                <p className="text-3xl" aria-hidden>{f.emoji}</p>
-                <h3 className="mt-3 text-lg font-bold">{f.title}</h3>
-                <Bullets items={f.items} />
-              </article>
-            ))}
+        </div>
+
+        {/* MIND MAPS */}
+        <div hidden={view !== "mindmap"} className="view-enter">
+          <MindMapWorkspace
+            pack={pack}
+            packMaterial={packMaterial}
+            topic={topic}
+            onOpenCouncil={() => goTo("study")}
+          />
+        </div>
+
+        {/* PROGRESS */}
+        <div hidden={view !== "progress"} className="view-enter">
+          <header className="ws-rise border-b border-[var(--line)] pb-6">
+            <p className="ws-label">Study record</p>
+            <h1
+              id="view-progress-title"
+              tabIndex={-1}
+              className="serif mt-2 text-[clamp(2rem,4.4vw,3rem)] leading-[1.04] tracking-[-0.02em] outline-none"
+            >
+              Progress
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--muted)] sm:text-[15px]">
+              What the council has noticed about your thinking, saved in this browser only.
+            </p>
+          </header>
+          <div className="mt-5">
+            <ProgressPanel progress={progress} onReset={resetProgress} />
           </div>
-        </section>
+        </div>
 
-        {/* Bento */}
-        <section className="pt-20">
-          <SectionTitle
-            badge="The council"
-            title="Four specialists. One study pack."
-            sub="Each agent has a single job — and they all run at the same time."
-          />
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <BentoAgent agent={BENTO_AGENTS[0]} />
+        {/* WELL-BEING */}
+        <div hidden={view !== "wellbeing"} className="view-enter">
+          <header className="ws-rise border-b border-[var(--line)] pb-6">
+            <p className="ws-label">Study record</p>
+            <h1
+              id="view-wellbeing-title"
+              tabIndex={-1}
+              className="serif mt-2 text-[clamp(2rem,4.4vw,3rem)] leading-[1.04] tracking-[-0.02em] outline-none"
+            >
+              Well-being &amp; study pacing
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--muted)] sm:text-[15px]">
+              Optional check-ins, private reflections, sustainable study sessions, and Survival Mode.
+            </p>
+          </header>
+          <div className="mt-5">
+            <StudentWellbeingSystem />
+          </div>
+        </div>
 
-            <div className="overflow-hidden rounded-3xl bg-slate-950 shadow-2xl md:col-span-2 md:row-span-2">
-              <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
-                <div className="flex items-center gap-2" aria-hidden>
-                  <span className="h-3 w-3 rounded-full bg-red-500" />
-                  <span className="h-3 w-3 rounded-full bg-yellow-400" />
-                  <span className="h-3 w-3 rounded-full bg-green-500" />
-                </div>
-                <p className="flex items-center gap-1.5 text-xs font-medium text-slate-300">
-                  <Terminal className="h-3.5 w-3.5" /> council.log
-                </p>
-                <span className="rounded-full bg-amber-300 px-2 py-0.5 text-[10px] font-bold uppercase text-black">
-                  Demo — sample log
-                </span>
-              </div>
-              <div className="h-1" aria-hidden style={{ backgroundImage: RAINBOW }} />
-              <pre className="overflow-x-auto p-5 font-mono text-xs leading-7 sm:text-sm">
-                {TERMINAL_LINES.map((line) => (
-                  <code key={line.t} className={`block ${line.c}`}>
-                    {line.t}
-                  </code>
-                ))}
-              </pre>
-              <p className="border-t border-white/10 px-5 py-3 text-xs text-slate-400">
-                Illustration only — this isn&apos;t streamed from the live backend.
+        {/* HOW IT WORKS */}
+        <div hidden={view !== "how"} className="view-enter">
+          <header className="ws-rise border-b border-[var(--line)] pb-6">
+            <p className="ws-label">Study record</p>
+            <h1
+              id="view-how-title"
+              tabIndex={-1}
+              className="serif mt-2 text-[clamp(2rem,4.4vw,3rem)] leading-[1.04] tracking-[-0.02em] outline-none"
+            >
+              How it works
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[var(--muted)] sm:text-[15px]">
+              Four specialists build the pack. One diagnosis loop checks how you think.
+            </p>
+          </header>
+
+          <section className="pt-7">
+            <div className="mb-5">
+              <p className="ws-label">Why it works</p>
+              <h2 className="serif mt-1 text-3xl leading-tight">Three ways to actually learn it</h2>
+              <p className="mt-2 max-w-xl text-sm leading-relaxed text-[var(--muted)]">
+                Reading notes again feels productive — it isn&apos;t. Active recall is.
               </p>
             </div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              {FEATURES.map((f) => {
+                const Icon = f.icon;
+                return (
+                  <article key={f.title} className="ws-surface rounded-xl p-5 sm:p-6">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--accent-wash)] text-[var(--accent-ink)]">
+                      <Icon className="h-5 w-5" aria-hidden />
+                    </span>
+                    <h3 className="mt-4 text-lg font-bold">{f.title}</h3>
+                    <ul className="mt-3 space-y-2">
+                      {f.items.map((item) => (
+                        <li key={item} className="flex gap-2 text-sm leading-relaxed text-[var(--ink)]">
+                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-[var(--good)]" aria-hidden />
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
 
-            <BentoAgent agent={BENTO_AGENTS[1]} />
-            <BentoAgent agent={BENTO_AGENTS[2]} />
-            <BentoAgent agent={BENTO_AGENTS[3]} />
+          <section className="pt-10">
+            <div className="mb-5">
+              <p className="ws-label">The council</p>
+              <h2 className="serif mt-1 text-3xl leading-tight">Four specialists. One study pack.</h2>
+              <p className="mt-2 max-w-xl text-sm leading-relaxed text-[var(--muted)]">
+                Each agent has a single job — and they all run at the same time.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <BentoAgent agent={BENTO_AGENTS[0]} />
 
-            <div className="flex flex-col justify-between rounded-3xl bg-gradient-to-br from-violet-800 via-fuchsia-600 to-pink-500 p-6 text-white shadow-2xl transition duration-200 hover:-translate-y-0.5">
-              <Zap className="h-6 w-6" />
-              <div>
-                <p className="mt-6 text-xl font-bold">Runs on free models — $0 to operate</p>
-                <p className="mt-1 text-sm text-white/90">Via OpenRouter, with automatic fallbacks.</p>
+              <div className="overflow-hidden rounded-xl bg-[var(--ink)] text-[var(--ivory)] md:col-span-2 md:row-span-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+                  <div className="flex items-center gap-1.5" aria-hidden>
+                    <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-yellow-400" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-green-500" />
+                  </div>
+                  <p className="flex items-center gap-1.5 font-mono text-xs text-slate-300">
+                    <Terminal className="h-3.5 w-3.5" aria-hidden />
+                    council.log
+                  </p>
+                  <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--ink)]">
+                    Demo — sample log
+                  </span>
+                </div>
+                <pre className="overflow-x-auto p-5 font-mono text-xs leading-7 sm:text-sm">
+                  {TERMINAL_LINES.map((line) => (
+                    <code key={line.t} className={`block ${line.c}`}>
+                      {line.t}
+                    </code>
+                  ))}
+                </pre>
+                <p className="border-t border-white/10 px-5 py-3 text-xs text-slate-400">
+                  Illustration only — this isn&apos;t streamed from the live backend.
+                </p>
+              </div>
+
+              <BentoAgent agent={BENTO_AGENTS[1]} />
+              <BentoAgent agent={BENTO_AGENTS[2]} />
+              <BentoAgent agent={BENTO_AGENTS[3]} />
+
+              <div className="flex flex-col justify-between rounded-xl border border-[var(--line)] bg-[var(--accent-wash)] p-5">
+                <Zap className="h-5 w-5 text-[var(--accent-ink)]" aria-hidden />
+                <div>
+                  <p className="mt-6 text-lg font-bold leading-tight">
+                    Runs on free models — $0 to operate
+                  </p>
+                  <p className="mt-1 text-sm leading-relaxed text-[var(--muted)]">
+                    Via OpenRouter, with automatic fallbacks.
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
-        </section>
-
+          </section>
         </div>
-      </main>
+      </WorkspaceShell>
 
-      <footer className="mt-12 border-t border-slate-200/80 bg-white/80 backdrop-blur-md">
-        <div aria-hidden className="h-0.5 bg-gradient-to-r from-violet-600 via-fuchsia-500 to-cyan-400 opacity-60" />
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-8 text-sm text-slate-600 sm:flex-row">
-          <p className="flex items-center gap-2 font-semibold text-slate-950">
-            <span className="rounded-lg bg-gradient-to-br from-violet-700 to-fuchsia-600 p-1 text-white"><GraduationCap className="h-3.5 w-3.5" /></span>
-            TraceLearn
-            <span className="font-normal text-slate-500">— a Ryze Hacks 2026 project</span>
-          </p>
-          <div className="flex gap-5 text-xs font-medium">
-            <a href="#" className={`rounded hover:text-violet-700 ${FOCUS}`}>Terms (placeholder)</a>
-            <a href="#" className={`rounded hover:text-violet-700 ${FOCUS}`}>Privacy (placeholder)</a>
-          </div>
-        </div>
-        <p className="mx-auto max-w-2xl px-4 pb-6 text-center text-xs leading-relaxed text-slate-500">
-          Notes you paste are sent to third-party AI models via OpenRouter. AI can make mistakes. Built for Diploma Engineers and NextGen Innovators.
-        </p>
-      </footer>
       {showTop && (
         <button
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           aria-label="Scroll to top"
-          className={`no-print fixed bottom-5 right-5 z-40 rounded-full border border-white/15 bg-slate-950 px-4 py-2 text-xs font-semibold text-white shadow-xl shadow-slate-950/20 transition hover:-translate-y-0.5 hover:bg-violet-800 ${FOCUS}`}
+          className="ws-btn ws-btn-primary no-print fixed bottom-5 right-5 z-40 min-h-10 rounded-full px-4 py-2 text-xs shadow-lg"
         >
           ↑ Top
         </button>
@@ -2094,7 +2072,7 @@ export default function Home() {
 
       {confirmClearAll && (
         <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[var(--ink)]/50 p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="clear-sessions-title"
@@ -2102,36 +2080,37 @@ export default function Home() {
             if (event.target === event.currentTarget) setConfirmClearAll(false);
           }}
         >
-          <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
-            <h3 id="clear-sessions-title" className="text-lg font-bold text-slate-950">Clear all past sessions?</h3>
-            <p className="mt-2 text-sm leading-relaxed text-slate-600">This removes all saved study packs from this browser. Your well-being data is not affected.</p>
+          <div className="w-full max-w-sm rounded-xl border border-[var(--line)] bg-[var(--paper)] p-6 shadow-2xl">
+            <h3 id="clear-sessions-title" className="serif text-2xl leading-tight">
+              Clear all past sessions?
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
+              This removes all saved study packs from this browser. Your well-being data is not affected.
+            </p>
             <div className="mt-6 flex justify-end gap-2">
-              <button type="button" autoFocus onClick={() => setConfirmClearAll(false)} className={`rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 ${FOCUS}`}>Cancel</button>
-              <button type="button" onClick={() => { setSessions([]); setConfirmClearAll(false); }} className={`rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700 ${FOCUS}`}>Clear all</button>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setConfirmClearAll(false)}
+                className="ws-btn ws-btn-secondary min-h-10 px-4 py-2 text-sm"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSessions([]);
+                  setConfirmClearAll(false);
+                }}
+                className="ws-btn min-h-10 border border-[var(--bad)] bg-[var(--bad)] px-4 py-2 text-sm text-white hover:bg-[#8a2726]"
+              >
+                Clear all
+              </button>
             </div>
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
 
-function BentoAgent({ agent }: { agent: (typeof BENTO_AGENTS)[number] }) {
-  const Icon = agent.icon;
-  return (
-    <article
-      className={`${GLASS} rounded-3xl border-l-4 p-5 shadow-lg shadow-slate-900/[0.03] transition duration-200 hover:-translate-y-0.5 hover:shadow-xl sm:p-6 ${agent.color}`}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className="rounded-xl bg-gradient-to-br from-slate-900 to-slate-700 p-2 text-white shadow-sm">
-          <Icon className="h-5 w-5" />
-        </span>
-        <span className="truncate rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-          {agent.model}
-        </span>
-      </div>
-      <h3 className="mt-4 text-base font-bold text-slate-950">{agent.name}</h3>
-      <p className="mt-1 text-sm leading-relaxed text-slate-600">{agent.text}</p>
-    </article>
-  );
-}
