@@ -13,9 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "TraceLearn — AI study companion",
+  title: "TraceLearn — Understand more. Memorize less.",
   description:
-    "Turn notes or a topic into a study pack: summary, Socratic questions, quiz, analogy, and reasoning diagnosis.",
+    "An AI-powered study companion built for IB Diploma Programme students. Understand difficult topics, find gaps in your knowledge, and make every study session count.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

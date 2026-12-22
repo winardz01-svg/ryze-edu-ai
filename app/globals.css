@@ -28,6 +28,111 @@ body {
   color: #2e1065;
 }
 
+/* ------------------------------------------------------------------ */
+/* Landing page — TraceLearn editorial redesign                        */
+/* Palette: warm ivory, deep ink, one amber accent sampled from the    */
+/* hero photograph's library lamps (#d77718).                          */
+/* ------------------------------------------------------------------ */
+.landing {
+  --ink: #161511;
+  --ivory: #f4f0e7;
+  --paper: #fbf9f4;
+  --line: rgba(22, 21, 17, 0.16);
+  --line-dark: rgba(244, 240, 231, 0.18);
+  --muted: #6b655a;
+  --muted-dark: #b9b2a4;
+  --accent: #d77718;
+  --accent-ink: #9a4b0d;
+  --accent-soft: #f0c79d;
+  --accent-wash: #f8e9d8;
+  background-color: var(--ivory);
+  color: var(--ink);
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  overflow-x: clip;
+}
+
+.landing ::selection {
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.landing .serif {
+  font-family: var(--font-instrument), Georgia, "Times New Roman", serif;
+  font-weight: 400;
+}
+
+.landing a:focus-visible,
+.landing button:focus-visible,
+.landing summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* The single translucent surface on the landing page: the sticky navigation. */
+.landing-nav {
+  background: rgba(244, 240, 231, 0.88);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.hero-rise {
+  animation: hero-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hero-rise-delay-1 {
+  animation-delay: 110ms;
+}
+
+.hero-rise-delay-2 {
+  animation-delay: 220ms;
+}
+
+.hero-rise-delay-3 {
+  animation-delay: 330ms;
+}
+
+.landing [data-reveal] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing [data-reveal="hidden"] {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+
+  .landing [data-reveal="shown"] {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+      transform 0.8s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing .hero-rise {
+    animation: none;
+  }
+
+  .landing [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
 /* Thin, quiet scrollbars for horizontal navigation and wide tables. */
 .no-scrollbar {
   scrollbar-width: none;
