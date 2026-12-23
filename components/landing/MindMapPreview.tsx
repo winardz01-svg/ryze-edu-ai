@@ -82,8 +82,18 @@ export function MindMapPreview() {
           aria-label="Mind map preview for Newton's laws of motion, with branches for inertia, F = ma, action–reaction and forces as vectors."
           className="h-auto w-full min-w-[760px]"
         >
-          {CONNECTORS.map((d) => (
-            <path key={d} d={d} fill="none" stroke="var(--accent)" strokeWidth="1.75" strokeLinecap="round" />
+          {CONNECTORS.map((d, i) => (
+            <path
+              key={d}
+              className="draw-line"
+              pathLength={1}
+              d={d}
+              fill="none"
+              stroke="var(--accent)"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              style={{ animationDelay: `${120 + i * 90}ms` }}
+            />
           ))}
           {[
             [352, 224],
@@ -94,10 +104,10 @@ export function MindMapPreview() {
             <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="3" fill="var(--accent)" />
           ))}
 
-          {BRANCHES.map((branch) => {
+          {BRANCHES.map((branch, bIdx) => {
             const { x, y } = branch;
             return (
-              <g key={branch.label}>
+              <g key={branch.label} className="mm-node" style={{ animationDelay: `${260 + bIdx * 90}ms` }}>
                 <rect x={x} y={y} width="330" height="200" fill="var(--paper)" stroke="rgba(22,21,17,0.22)" strokeWidth="1" />
                 <rect x={x} y={y} width="330" height="3" fill="var(--ink)" />
                 <text
@@ -151,7 +161,7 @@ export function MindMapPreview() {
           })}
 
           {/* Centre topic */}
-          <g>
+          <g className="mm-node" style={{ animationDelay: "60ms" }}>
             <rect x="386" y="296" width="228" height="68" fill="var(--ink)" />
             <rect x="386" y="296" width="228" height="3" fill="var(--accent)" />
             <text x="500" y="323" textAnchor="middle" fill="var(--ivory)" fontFamily={SANS} fontSize="15" fontWeight="600">

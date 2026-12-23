@@ -430,3 +430,369 @@ body {
     transform: none;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Motion system — shared, landing and workspace                       */
+/* ------------------------------------------------------------------ */
+
+/* Kinetic typography: words rise inside a clipped line. */
+.kinetic-word {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing .kinetic[data-kinetic="hidden"] .kinetic-word {
+    opacity: 0;
+    transform: translateY(105%) rotate(1deg);
+  }
+
+  .landing .kinetic[data-kinetic="shown"] .kinetic-word {
+    animation: kinetic-rise 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: var(--kw-delay, 0ms);
+  }
+}
+
+@keyframes kinetic-rise {
+  from {
+    opacity: 0;
+    transform: translateY(105%) rotate(1deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Mask reveal for hero photography and feature previews. */
+.landing .mask-reveal,
+.landing .hero-mask {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing .mask-reveal {
+    clip-path: inset(0 0 0 0);
+    transition: clip-path 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
+  }
+
+  .landing [data-reveal="hidden"] .mask-reveal {
+    clip-path: inset(0 0 100% 0);
+  }
+
+  .landing .mask-reveal img,
+  .landing .hero-mask img {
+    transition: transform 1.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .landing [data-reveal="hidden"] .mask-reveal img {
+    transform: scale(1.06);
+  }
+
+  .landing .hero-mask {
+    animation: mask-in 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+  }
+
+  .landing .hero-mask img {
+    animation: mask-zoom 1.35s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+  }
+}
+
+@keyframes mask-in {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes mask-zoom {
+  from {
+    transform: scale(1.06);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* Liquid edge between selected landing sections. */
+@keyframes liquid-drift {
+  from {
+    transform: translateX(-1.2%);
+  }
+  to {
+    transform: translateX(1.2%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing .liquid-svg {
+    animation: liquid-drift 16s ease-in-out infinite alternate;
+  }
+}
+
+/* Zoom through from the landing page into the workspace. */
+@keyframes zoom-through {
+  from {
+    transform: scale(1);
+    opacity: 1;
+    filter: blur(0);
+  }
+  to {
+    transform: scale(1.075);
+    opacity: 0;
+    filter: blur(5px);
+  }
+}
+
+@keyframes workspace-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing.landing-zooming {
+    animation: zoom-through 0.42s cubic-bezier(0.4, 0, 0.2, 1) both;
+    pointer-events: none;
+  }
+
+  .workspace .ws-app-enter {
+    animation: workspace-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+/* Line draw for mind maps. */
+@keyframes mm-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes mm-node-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mm-box-in {
+  from {
+    transform: scale(0.86);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing .draw-line {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+
+  .landing [data-reveal="shown"] .draw-line {
+    animation: mm-draw 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: var(--draw-delay, 0ms);
+  }
+
+  .landing [data-reveal="hidden"] .mm-node {
+    opacity: 0;
+  }
+
+  .landing [data-reveal="shown"] .mm-node {
+    animation: mm-node-in 420ms ease-out backwards;
+  }
+}
+
+.workspace .mm-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: mm-draw 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.workspace .mm-node {
+  animation: mm-node-in 380ms ease-out backwards;
+}
+
+.workspace .mm-box {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mm-box-in 420ms cubic-bezier(0.34, 1.25, 0.64, 1) backwards;
+}
+
+/* Light sweep for key buttons and the active navigation item. */
+.ws-btn,
+.landing .cta-sweep {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.ws-btn::after,
+.landing .cta-sweep::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.22) 50%, transparent 62%);
+  transform: translateX(-140%) skewX(-10deg);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ws-nav-active {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.ws-nav-active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.16) 50%, transparent 60%);
+  transform: translateX(-140%) skewX(-10deg);
+  pointer-events: none;
+  z-index: 1;
+}
+
+@keyframes light-sweep {
+  from {
+    transform: translateX(-140%) skewX(-10deg);
+  }
+  to {
+    transform: translateX(140%) skewX(-10deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ws-btn-primary:hover::after,
+  .ws-btn-primary:focus-visible::after,
+  .ws-btn-accent:hover::after,
+  .ws-btn-accent:focus-visible::after,
+  .landing .cta-sweep:hover::after,
+  .landing .cta-sweep:focus-visible::after,
+  .ws-nav-active::after {
+    animation: light-sweep 0.85s cubic-bezier(0.22, 1, 0.36, 1) 1;
+  }
+}
+
+/* Staggered pop-in for cards, panels and results. */
+@keyframes ws-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ws-pop {
+  animation: ws-pop 420ms cubic-bezier(0.34, 1.25, 0.64, 1) backwards;
+  animation-delay: calc(var(--pop-index, 0) * 45ms);
+}
+
+/* Smooth reveal when panels or agent tabs become visible. */
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.panel-enter:not([hidden]) {
+  animation: panel-in 300ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* Typewriter caret. */
+.tw-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.12em;
+  background: var(--accent, #d77718);
+  animation: tw-blink 1s steps(1) infinite;
+}
+
+@keyframes tw-blink {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  50.01%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing .kinetic-word {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+  }
+
+  .landing .mask-reveal,
+  .landing .hero-mask,
+  .landing .hero-mask img,
+  .landing .mask-reveal img {
+    clip-path: none !important;
+    transform: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .landing .liquid-svg,
+  .landing .draw-line,
+  .landing .mm-node,
+  .landing.landing-zooming {
+    animation: none !important;
+  }
+
+  .landing [data-reveal="hidden"] .mm-node {
+    opacity: 1 !important;
+  }
+
+  .landing .draw-line {
+    stroke-dashoffset: 0 !important;
+  }
+
+  .ws-btn::after,
+  .landing .cta-sweep::after,
+  .ws-nav-active::after,
+  .tw-caret {
+    animation: none !important;
+  }
+
+  .ws-pop,
+  .panel-enter:not([hidden]),
+  .workspace .mm-line,
+  .workspace .mm-node,
+  .workspace .mm-box {
+    animation: none !important;
+    animation-delay: 0ms !important;
+  }
+
+  .workspace .mm-line {
+    stroke-dashoffset: 0 !important;
+  }
+
+  .workspace .mm-box {
+    transform: none !important;
+  }
+}

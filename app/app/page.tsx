@@ -12,7 +12,8 @@ import { WorkspaceShell, type WorkspaceViewId } from "@/components/workspace/She
 import { Dashboard } from "@/components/workspace/Dashboard";
 import { DiagnosisWorkspace } from "@/components/workspace/DiagnosisWorkspace";
 import { MindMapWorkspace } from "@/components/workspace/MindMapWorkspace";
-import { FormEvent, useEffect, useId, useRef, useState } from "react";
+import { TypewriterText } from "@/components/TypewriterText";
+import { FormEvent, useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -994,7 +995,10 @@ function AgentPanel({
       {id === "quiz" && pack.quiz.ok && <QuizView questions={pack.quiz.data} adaptive={adaptive} />}
       {id === "analogy" && pack.analogy.ok && (
         <div className="rounded-xl border border-[var(--line)] bg-white p-4 sm:p-5">
-          <p className="whitespace-pre-wrap text-[15px] leading-7 text-[var(--ink)]">{pack.analogy.data}</p>
+          <TypewriterText
+            text={pack.analogy.data}
+            className="whitespace-pre-wrap text-[15px] leading-7 text-[var(--ink)]"
+          />
         </div>
       )}
       <p className="mt-5 flex items-start gap-2 border-t border-[var(--line)] pt-4 text-xs leading-relaxed text-[var(--muted)]">
@@ -1765,7 +1769,7 @@ export default function WorkspacePage() {
             <aside aria-label="Council agents">
               <p className="ws-label mb-2">Agents</p>
               <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
-                {AGENTS.map((meta) => {
+                {AGENTS.map((meta, metaIndex) => {
                   const Icon = meta.icon;
                   const active = agent === meta.id;
                   const result = pack ? pack[meta.id] : null;
@@ -1784,7 +1788,8 @@ export default function WorkspacePage() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setAgent(meta.id)}
-                      className={`flex items-center gap-3 rounded-lg border p-3 text-left transition ${
+                      style={{ "--pop-index": metaIndex } as CSSProperties}
+                      className={`ws-pop flex items-center gap-3 rounded-lg border p-3 text-left transition ${
                         active
                           ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--ivory)]"
                           : "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--line-strong)] hover:bg-white"
@@ -1849,7 +1854,7 @@ export default function WorkspacePage() {
               {AGENTS.map((meta) => {
                 const EmptyIcon = meta.icon;
                 return (
-                  <div key={`${packId}-${meta.id}`} hidden={meta.id !== agent}>
+                  <div key={`${packId}-${meta.id}`} hidden={meta.id !== agent} className="panel-enter">
                     {pack ? (
                       <div className={`ws-surface border-l-2 p-4 sm:p-6 ${meta.stripe}`}>
                         <AgentPanel
@@ -2064,7 +2069,7 @@ export default function WorkspacePage() {
           type="button"
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           aria-label="Scroll to top"
-          className="ws-btn ws-btn-primary no-print fixed bottom-5 right-5 z-40 min-h-10 rounded-full px-4 py-2 text-xs shadow-lg"
+          className="ws-btn ws-btn-primary ws-pop no-print fixed bottom-5 right-5 z-40 min-h-10 rounded-full px-4 py-2 text-xs shadow-lg"
         >
           ↑ Top
         </button>

@@ -71,7 +71,7 @@ function NavButton({
       aria-current={active ? "page" : undefined}
       className={`group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors ${
         active
-          ? "bg-[var(--ink)] text-[var(--ivory)]"
+          ? "ws-nav-active bg-[var(--ink)] text-[var(--ivory)]"
           : "text-[var(--ink)] hover:bg-[var(--accent-wash)]"
       }`}
     >
@@ -246,7 +246,7 @@ export function WorkspaceShell({
       <div className="flex min-h-screen flex-col lg:pl-[252px]">
         <main
           id="top"
-          className="mx-auto w-full max-w-[1180px] flex-1 px-4 pb-8 pt-5 sm:px-6 lg:px-10 lg:pt-9"
+          className="ws-app-enter mx-auto w-full max-w-[1180px] flex-1 px-4 pb-8 pt-5 sm:px-6 lg:px-10 lg:pt-9"
           style={{ "--dir": dir } as CSSProperties}
         >
           {children}

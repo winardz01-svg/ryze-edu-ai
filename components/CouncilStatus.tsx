@@ -37,7 +37,7 @@ export function CouncilStatus({ council }: { council: CouncilState }) {
     <section
       role="status"
       aria-live="polite"
-      className="ws-surface mt-5 overflow-hidden rounded-xl"
+      className="ws-surface ws-pop mt-5 overflow-hidden rounded-xl"
     >
       <div className="p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">

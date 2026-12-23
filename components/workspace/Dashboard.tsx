@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
   Activity,
   ArrowRight,
@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { AGENTS, type AgentId } from "@/components/agentMeta";
 import type { Difficulty, StudyPack } from "@/lib/contracts";
+import { AnimatedNumber } from "@/components/AnimatedNumber";
 
 export interface DashboardMisconception {
   key: string;
@@ -62,20 +63,26 @@ function StatCard({
   icon: Icon,
   label,
   value,
+  number,
   detail,
+  index = 0,
 }: {
   icon: LucideIcon;
   label: string;
   value: string;
+  number?: { to: number; suffix?: string };
   detail: string;
+  index?: number;
 }) {
   return (
-    <div className="ws-surface p-4 sm:p-5">
+    <div className="ws-surface ws-pop p-4 sm:p-5" style={{ "--pop-index": index } as CSSProperties}>
       <div className="flex items-start justify-between gap-3">
         <p className="ws-label pt-0.5">{label}</p>
         <Icon className="h-4 w-4 shrink-0 text-[var(--accent-ink)]" aria-hidden />
       </div>
-      <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[var(--ink)] sm:text-3xl">{value}</p>
+      <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-[var(--ink)] sm:text-3xl">
+        {number ? <AnimatedNumber value={number.to} suffix={number.suffix} /> : value}
+      </p>
       <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">{detail}</p>
     </div>
   );
@@ -87,18 +94,21 @@ function ActionCard({
   description,
   onClick,
   primary = false,
+  index = 0,
 }: {
   icon: LucideIcon;
   title: string;
   description: string;
   onClick: () => void;
   primary?: boolean;
+  index?: number;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`ws-card-link group flex flex-col rounded-xl border p-4 text-left ${
+      style={{ "--pop-index": index + 1 } as CSSProperties}
+      className={`ws-card-link ws-pop group flex flex-col rounded-xl border p-4 text-left ${
         primary
           ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--ivory)] hover:bg-[var(--accent-ink)]"
           : "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
@@ -216,24 +226,28 @@ export function Dashboard({
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <ActionCard
             primary
+            index={0}
             icon={BookOpen}
             title="AI Council"
             description="Build a study pack: summary, tutor, quiz and analogy."
             onClick={() => onNavigate("study")}
           />
           <ActionCard
+            index={1}
             icon={Activity}
             title="Reasoning Diagnosis"
             description="Explain your thinking and get a structured diagnosis."
             onClick={() => onNavigate("diagnosis")}
           />
           <ActionCard
+            index={2}
             icon={Network}
             title="Mind Maps"
             description="Turn your study pack into a connected concept map."
             onClick={() => onNavigate("mindmap")}
           />
           <ActionCard
+            index={3}
             icon={Heart}
             title="Well-being"
             description="Study pacing check-ins, reflections and workload."
@@ -262,24 +276,31 @@ export function Dashboard({
         </div>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatCard
+            index={0}
             icon={Target}
             label="Quiz accuracy"
             value={quizAccuracy === null ? "—" : `${quizAccuracy}%`}
+            number={quizAccuracy === null ? undefined : { to: quizAccuracy, suffix: "%" }}
             detail={`${progress.quizCorrect} of ${progress.quizAttempts} quiz answers correct`}
           />
           <StatCard
+            index={1}
             icon={Activity}
             label="Open gaps"
             value={String(open.length)}
+            number={{ to: open.length }}
             detail="Misconceptions still to revisit"
           />
           <StatCard
+            index={2}
             icon={BookOpen}
             label="Study packs"
             value={String(sessions.length)}
+            number={{ to: sessions.length }}
             detail="Saved in this browser"
           />
           <StatCard
+            index={3}
             icon={TrendingUp}
             label="Difficulty level"
             value={LEVEL_LABEL[progress.level]}
@@ -291,7 +312,7 @@ export function Dashboard({
       {/* Three workspace overviews */}
       <section className="grid gap-5 lg:grid-cols-2" aria-label="Workspace overview">
         {/* AI Council overview */}
-        <article className="ws-surface flex flex-col p-5 sm:p-6">
+        <article className="ws-surface ws-pop flex flex-col p-5 sm:p-6" style={{ "--pop-index": 1 } as CSSProperties}>
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="ws-label">AI Council</p>
@@ -351,7 +372,7 @@ export function Dashboard({
 
         {/* Diagnosis + Mind map overview */}
         <div className="grid gap-5">
-          <article className="ws-surface p-5 sm:p-6">
+          <article className="ws-surface ws-pop p-5 sm:p-6" style={{ "--pop-index": 2 } as CSSProperties}>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="ws-label">Reasoning Diagnosis</p>
@@ -418,7 +439,7 @@ export function Dashboard({
             </div>
           </article>
 
-          <article className="ws-surface p-5 sm:p-6">
+          <article className="ws-surface ws-pop p-5 sm:p-6" style={{ "--pop-index": 3 } as CSSProperties}>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="ws-label">Mind Maps</p>
@@ -452,7 +473,7 @@ export function Dashboard({
       </section>
 
       {/* Recent sessions */}
-      <section className="ws-surface p-5 sm:p-6" aria-labelledby="recent-title">
+      <section className="ws-surface ws-pop p-5 sm:p-6" style={{ "--pop-index": 4 } as CSSProperties} aria-labelledby="recent-title">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="ws-label">Pick up where you left off</p>

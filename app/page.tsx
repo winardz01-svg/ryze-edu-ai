@@ -6,6 +6,11 @@ import { CouncilPreview } from "@/components/landing/CouncilPreview";
 import { DiagnosisPreview } from "@/components/landing/DiagnosisPreview";
 import { MindMapPreview } from "@/components/landing/MindMapPreview";
 import { Reveal } from "@/components/landing/Reveal";
+import { KineticHeading } from "@/components/landing/KineticHeading";
+import { ZoomLink } from "@/components/landing/ZoomLink";
+import { ParallaxLayer } from "@/components/landing/ParallaxLayer";
+import { LiquidEdge } from "@/components/landing/LiquidEdge";
+import { AnimatedNumber } from "@/components/AnimatedNumber";
 
 const instrument = Instrument_Serif({
   weight: "400",
@@ -207,15 +212,15 @@ function StartButton({ tone = "ink", dark = false }: { tone?: "ink" | "accent"; 
       ? "bg-[var(--accent)] text-[var(--ink)] hover:bg-[var(--ivory)]"
       : "bg-[var(--ink)] text-[var(--ivory)] hover:bg-[var(--accent-ink)] hover:text-white";
   return (
-    <a
+    <ZoomLink
       href="/app#study"
-      className={`group inline-flex min-h-12 items-center gap-3 px-6 py-3.5 text-[15px] font-semibold transition-colors ${look} ${
+      className={`cta-sweep group inline-flex min-h-12 items-center gap-3 px-6 py-3.5 text-[15px] font-semibold transition-colors ${look} ${
         dark ? "focus-visible:outline-[var(--ivory)]" : ""
       }`}
     >
       Start learning
       <ArrowRight aria-hidden className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-    </a>
+    </ZoomLink>
   );
 }
 
@@ -223,7 +228,7 @@ export default function LandingPage() {
   return (
     <div className={`${instrument.variable} landing min-h-screen`}>
       <noscript>
-        <style>{"[data-reveal]{opacity:1!important;transform:none!important}"}</style>
+        <style>{"[data-reveal]{opacity:1!important;transform:none!important}[data-kinetic] .kinetic-word{opacity:1!important;transform:none!important;animation:none!important}"}</style>
       </noscript>
 
       <a
@@ -282,24 +287,28 @@ export default function LandingPage() {
 
             <div className="relative pb-10 pt-10 sm:pt-14 lg:min-h-[680px] lg:pb-0 lg:pt-16">
               {/* Solid accent panel that anchors the photograph on desktop. */}
-              <div
-                aria-hidden
-                className="absolute bottom-0 right-0 z-0 hidden h-[64%] w-[34%] bg-[var(--accent)] lg:block"
-              />
+              <ParallaxLayer
+                className="absolute bottom-0 right-0 z-0 hidden h-[64%] w-[34%] lg:block"
+                speed={-0.04}
+                max={16}
+              >
+                <div aria-hidden className="h-full w-full bg-[var(--accent)]" />
+              </ParallaxLayer>
 
               <div className="relative z-10">
                 <p className="hero-rise font-mono text-[10.5px] uppercase tracking-[0.22em] text-[var(--accent-ink)]">
                   For IB Diploma Programme students
                 </p>
-                <h1
+                <KineticHeading
+                  as="h1"
                   id="hero-title"
+                  eager
+                  delay={80}
+                  stagger={70}
+                  lineClassName="whitespace-nowrap"
                   className="serif mt-5 text-[clamp(2.55rem,11.6vw,4.8rem)] leading-[0.92] tracking-[-0.028em] sm:text-[clamp(4rem,9.4vw,9.2rem)] lg:leading-[0.88]"
-                >
-                  <span className="hero-rise block whitespace-nowrap">Understand more.</span>
-                  <span className="hero-rise hero-rise-delay-1 block whitespace-nowrap lg:pl-[0.05em]">
-                    Memorize less.
-                  </span>
-                </h1>
+                  lines={[{ text: "Understand more." }, { text: "Memorize less." }]}
+                />
               </div>
 
               <div className="hero-rise hero-rise-delay-2 relative z-10 mt-8 max-w-[430px] lg:mt-10">
@@ -316,19 +325,25 @@ export default function LandingPage() {
               </div>
 
               {/* Desktop composition: headline runs behind the photographic subject. */}
-              <div className="pointer-events-none absolute bottom-0 right-0 z-20 hidden w-[56%] max-w-[820px] select-none lg:block">
-                <Bracket position="tl" />
-                <Bracket position="br" />
-                <Image
-                  src="/landing/student-cutout.webp"
-                  alt="A student wearing headphones, working on a laptop at a library desk, seen from behind."
-                  width={1000}
-                  height={804}
-                  priority
-                  sizes="(min-width: 1024px) 56vw, 100vw"
-                  className="h-auto w-full drop-shadow-[0_26px_34px_rgba(22,21,17,0.22)]"
-                />
-              </div>
+              <ParallaxLayer
+                className="pointer-events-none absolute bottom-0 right-0 z-20 hidden w-[56%] max-w-[820px] select-none lg:block"
+                speed={0.05}
+                max={20}
+              >
+                <div className="hero-mask relative">
+                  <Bracket position="tl" />
+                  <Bracket position="br" />
+                  <Image
+                    src="/landing/student-cutout.webp"
+                    alt="A student wearing headphones, working on a laptop at a library desk, seen from behind."
+                    width={1000}
+                    height={804}
+                    priority
+                    sizes="(min-width: 1024px) 56vw, 100vw"
+                    className="h-auto w-full drop-shadow-[0_26px_34px_rgba(22,21,17,0.22)]"
+                  />
+                </div>
+              </ParallaxLayer>
 
               <div className="hero-rise hero-rise-delay-3 absolute bottom-5 left-0 z-10 hidden items-center gap-3 font-mono text-[10px] uppercase tracking-[0.18em] text-[var(--muted)] lg:flex">
                 <ArrowDown aria-hidden className="h-3.5 w-3.5" />
@@ -340,7 +355,7 @@ export default function LandingPage() {
               {/* Mobile and tablet: the photograph sits below the message. */}
               <div className="relative mt-10 flex justify-end lg:hidden">
                 <div aria-hidden className="absolute bottom-0 right-0 h-[82%] w-[74%] bg-[var(--accent)]" />
-                <div className="relative z-10 w-[88%] max-w-[460px]">
+                <div className="hero-mask relative z-10 w-[88%] max-w-[460px]">
                   <Bracket position="tl" />
                   <Bracket position="br" />
                   <Image
@@ -368,14 +383,15 @@ export default function LandingPage() {
 
             <div className="mt-10 grid gap-12 lg:mt-16 lg:grid-cols-12 lg:gap-10">
               <Reveal className="lg:col-span-7">
-                <h2
+                <KineticHeading
+                  as="h2"
                   id="problem-title"
                   className="serif text-[clamp(2.5rem,5.2vw,5.2rem)] leading-[0.98] tracking-[-0.02em]"
-                >
-                  Information is everywhere.
-                  <br />
-                  <span className="text-[var(--accent-soft)]">Understanding is not.</span>
-                </h2>
+                  lines={[
+                    { text: "Information is everywhere." },
+                    { text: "Understanding is not.", className: "text-[var(--accent-soft)]" },
+                  ]}
+                />
                 <p className="mt-7 max-w-xl text-base leading-relaxed text-[var(--muted-dark)] sm:text-[17px]">
                   IB students are surrounded by notes, textbooks, past papers and instant answers. The hard part
                   is not finding information. It is making sense of a difficult concept, noticing the gap in your
@@ -403,6 +419,7 @@ export default function LandingPage() {
               </Reveal>
             </div>
           </div>
+          <LiquidEdge fill="var(--ivory)" />
         </section>
 
         {/* ============================================================== */}
@@ -416,12 +433,12 @@ export default function LandingPage() {
 
             <div className="mt-10 grid gap-12 lg:mt-16 lg:grid-cols-12 lg:gap-10">
               <Reveal className="lg:col-span-5">
-                <h2
+                <KineticHeading
+                  as="h2"
                   id="companion-title"
                   className="serif text-[clamp(2.4rem,4.6vw,4.6rem)] leading-[0.98] tracking-[-0.02em]"
-                >
-                  One place to turn material into understanding.
-                </h2>
+                  lines={[{ text: "One place to turn material into understanding." }]}
+                />
                 <p className="mt-6 max-w-md text-base leading-relaxed text-[var(--muted)] sm:text-[17px]">
                   TraceLearn is an AI-powered study companion built for the IB Diploma Programme. Paste your notes
                   or name a topic. The council builds a study pack around it, then helps you test and refine what
@@ -461,14 +478,12 @@ export default function LandingPage() {
             <Reveal>
               <SectionMeta index="04" label="The AI Council" right="Four agents · one study pack" />
               <div className="mt-8 grid gap-8 lg:mt-12 lg:grid-cols-12 lg:items-end">
-                <h2
+                <KineticHeading
+                  as="h2"
                   id="council-title"
                   className="serif text-[clamp(2.4rem,4.8vw,4.8rem)] leading-[0.98] tracking-[-0.02em] lg:col-span-7"
-                >
-                  Four specialists.
-                  <br />
-                  One study pack.
-                </h2>
+                  lines={[{ text: "Four specialists." }, { text: "One study pack." }]}
+                />
                 <p className="max-w-lg text-base leading-relaxed text-[var(--muted)] sm:text-[17px] lg:col-span-5">
                   Each agent has one job. You get a summary, guided questions, a quiz and an analogy from the same
                   material — built at the same time instead of one generic reply.
@@ -477,7 +492,9 @@ export default function LandingPage() {
             </Reveal>
 
             <Reveal className="mt-12 lg:mt-16" delay={100}>
-              <CouncilPreview />
+              <div className="mask-reveal">
+                <CouncilPreview />
+              </div>
             </Reveal>
           </div>
         </section>
@@ -493,12 +510,12 @@ export default function LandingPage() {
 
             <div className="mt-10 grid gap-12 lg:mt-16 lg:grid-cols-12 lg:gap-10">
               <Reveal className="lg:col-span-5">
-                <h2
+                <KineticHeading
+                  as="h2"
                   id="diagnosis-title"
                   className="serif text-[clamp(2.4rem,4.6vw,4.6rem)] leading-[0.98] tracking-[-0.02em]"
-                >
-                  The answer is the start. The reasoning is the point.
-                </h2>
+                  lines={[{ text: "The answer is the start. The reasoning is the point." }]}
+                />
                 <p className="mt-6 max-w-md text-base leading-relaxed text-[var(--muted-dark)] sm:text-[17px]">
                   A wrong answer is useful information. TraceLearn reads the explanation behind your answer, names
                   the likely misconception, and separates what you already understand from what is off. Then it
@@ -526,10 +543,13 @@ export default function LandingPage() {
               </Reveal>
 
               <Reveal className="lg:col-span-7" delay={120}>
-                <DiagnosisPreview />
+                <div className="mask-reveal">
+                  <DiagnosisPreview />
+                </div>
               </Reveal>
             </div>
           </div>
+          <LiquidEdge fill="var(--ivory)" />
         </section>
 
         {/* ============================================================== */}
@@ -543,12 +563,12 @@ export default function LandingPage() {
 
             <div className="mt-10 grid gap-12 lg:mt-16 lg:grid-cols-12 lg:gap-10">
               <Reveal className="min-w-0 lg:col-span-4">
-                <h2
+                <KineticHeading
+                  as="h2"
                   id="mind-maps-title"
                   className="serif text-[clamp(2.4rem,4.4vw,4.4rem)] leading-[0.98] tracking-[-0.02em]"
-                >
-                  See how the ideas fit together.
-                </h2>
+                  lines={[{ text: "See how the ideas fit together." }]}
+                />
                 <p className="mt-6 max-w-md text-base leading-relaxed text-[var(--muted)] sm:text-[17px]">
                   Every study pack can become a Mind Map. Start with the key points from the summary, then move
                   through branches, sub-topics and details. Zoom in, click a node to inspect it, or expand a
@@ -568,7 +588,9 @@ export default function LandingPage() {
               </Reveal>
 
               <Reveal className="min-w-0 lg:col-span-8" delay={120}>
-                <MindMapPreview />
+                <div className="mask-reveal">
+                  <MindMapPreview />
+                </div>
               </Reveal>
             </div>
           </div>
@@ -582,12 +604,12 @@ export default function LandingPage() {
             <Reveal>
               <SectionMeta index="07" label="Why TraceLearn" right="Built for the IB Diploma Programme" />
               <div className="mt-8 grid gap-8 lg:mt-12 lg:grid-cols-12 lg:items-end">
-                <h2
+                <KineticHeading
+                  as="h2"
                   id="why-title"
                   className="serif text-[clamp(2.4rem,4.8vw,4.8rem)] leading-[0.98] tracking-[-0.02em] lg:col-span-7"
-                >
-                  Built for the way IB students study.
-                </h2>
+                  lines={[{ text: "Built for the way IB students study." }]}
+                />
                 <p className="max-w-lg text-base leading-relaxed text-[var(--muted)] sm:text-[17px] lg:col-span-5">
                   TraceLearn is not a general-purpose chatbot with a study theme. Every part of it is aimed at
                   understanding difficult material and finding the gaps that hold you back.
@@ -641,7 +663,10 @@ export default function LandingPage() {
                       } ${i >= 1 ? "lg:border-l" : ""}`}
                     >
                       <dd>
-                        <span className="serif block text-[64px] leading-none sm:text-[76px]">{fact.value}</span>
+                        <AnimatedNumber
+                          value={Number(fact.value)}
+                          className="serif block text-[64px] leading-none sm:text-[76px]"
+                        />
                         <span className="mt-3 block text-[14.5px] font-semibold leading-snug">{fact.label}</span>
                         <span className="mt-1 block text-xs leading-relaxed text-[var(--muted)]">{fact.detail}</span>
                       </dd>
@@ -672,13 +697,19 @@ export default function LandingPage() {
 
             <div className="mt-10 grid gap-10 lg:mt-16 lg:grid-cols-12 lg:items-end">
               <Reveal className="lg:col-span-9">
-                <h2
+                <KineticHeading
+                  as="h2"
                   id="cta-title"
                   className="serif text-[clamp(2.5rem,6vw,6.2rem)] leading-[0.96] tracking-[-0.02em]"
-                >
-                  Your IB journey deserves more than{" "}
-                  <span className="italic text-[var(--accent-soft)]">another chatbot.</span>
-                </h2>
+                  lines={[
+                    {
+                      parts: [
+                        { text: "Your IB journey deserves more than" },
+                        { text: "another chatbot.", className: "italic text-[var(--accent-soft)]" },
+                      ],
+                    },
+                  ]}
+                />
                 <p className="mt-7 max-w-xl text-base leading-relaxed text-[var(--muted-dark)] sm:text-[17px]">
                   Start building a better way to learn with TraceLearn. Early access is open to every IB student.
                   Open the workspace and bring a topic you are stuck on.
@@ -695,6 +726,7 @@ export default function LandingPage() {
               </Reveal>
             </div>
           </div>
+          <LiquidEdge fill="var(--ivory)" />
         </section>
       </main>
 

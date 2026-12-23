@@ -115,6 +115,7 @@ export function MindMap({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
+  const [mapVersion, setMapVersion] = useState(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [selectedNode, setSelectedNode] = useState<{
     branch: string;
@@ -146,6 +147,7 @@ export function MindMap({
           setHistory((prev) => [...prev, mapData]);
         }
         setMapData(json.data);
+        setMapVersion((v) => v + 1);
         setSelectedNode(null);
         setZoom(1);
         if (scrollRef.current) {
@@ -323,6 +325,7 @@ export function MindMap({
       >
         <div style={{ width: `${width * zoom}px`, minWidth: "100%" }}>
           <svg
+            key={mapVersion}
             viewBox={`0 0 ${width} ${height}`}
             className="h-auto w-full select-none"
             role="img"
@@ -342,6 +345,9 @@ export function MindMap({
                 <g key={`branch-${bIdx}`}>
                   {/* Center -> Main Branch Hub curve */}
                   <path
+                    className="mm-line"
+                    pathLength={1}
+                    style={{ animationDelay: `${bIdx * 70}ms` }}
                     d={`M ${cx} ${cy} Q ${(cx + hx) / 2} ${cy}, ${hx} ${hy}`}
                     fill="none"
                     stroke={colors.stroke}
@@ -364,6 +370,9 @@ export function MindMap({
                     return (
                       <g key={`sub-${bIdx}-${sIdx}`}>
                         <path
+                          className="mm-line"
+                          pathLength={1}
+                          style={{ animationDelay: `${140 + bIdx * 70 + sIdx * 50}ms` }}
                           d={`M ${hx} ${hy} Q ${(hx + sx) / 2} ${hy}, ${sx} ${sy}`}
                           fill="none"
                           stroke={colors.stroke}
@@ -392,6 +401,9 @@ export function MindMap({
                           return (
                             <g key={`leaf-${bIdx}-${sIdx}-${dIdx}`}>
                               <path
+                                className="mm-line"
+                                pathLength={1}
+                                style={{ animationDelay: `${260 + bIdx * 70 + sIdx * 50 + dIdx * 35}ms` }}
                                 d={`M ${sx} ${sy} Q ${(sx + lx) / 2} ${sy}, ${lx} ${ly}`}
                                 fill="none"
                                 stroke={colors.stroke}
@@ -405,9 +417,11 @@ export function MindMap({
                                 tabIndex={0}
                                 role="button"
                                 aria-label={`${sub.label} detail: ${detail}`}
-                                className="cursor-pointer outline-none transition-opacity hover:opacity-90"
+                                className="mm-node cursor-pointer outline-none transition-opacity hover:opacity-90"
+                                style={{ animationDelay: `${260 + bIdx * 70 + sIdx * 50 + dIdx * 35}ms` }}
                               >
                                 <rect
+                                  className="mm-box"
                                   x={-76}
                                   y={-boxH / 2}
                                   width={152}
@@ -459,9 +473,11 @@ export function MindMap({
                           tabIndex={0}
                           role="button"
                           aria-label={`${branch.label} subtopic: ${sub.label}`}
-                          className="cursor-pointer outline-none transition-opacity hover:opacity-90"
+                          className="mm-node cursor-pointer outline-none transition-opacity hover:opacity-90"
+                          style={{ animationDelay: `${200 + bIdx * 70 + sIdx * 50}ms` }}
                         >
                           <rect
+                            className="mm-box"
                             x={-68}
                             y={-18}
                             width={136}
@@ -511,9 +527,11 @@ export function MindMap({
                     tabIndex={0}
                     role="button"
                     aria-label={`Main branch: ${branch.label}`}
-                    className="cursor-pointer outline-none transition-opacity hover:opacity-90"
+                    className="mm-node cursor-pointer outline-none transition-opacity hover:opacity-90"
+                    style={{ animationDelay: `${120 + bIdx * 70}ms` }}
                   >
                     <rect
+                      className="mm-box"
                       x={-78}
                       y={-21}
                       width={156}
@@ -549,9 +567,11 @@ export function MindMap({
               tabIndex={0}
               role="button"
               aria-label={`Center topic: ${mapData.center}`}
-              className="cursor-pointer outline-none"
+              className="mm-node cursor-pointer outline-none"
+              style={{ animationDelay: "60ms" }}
             >
               <rect
+                className="mm-box"
                 x={-96}
                 y={-28}
                 width={192}

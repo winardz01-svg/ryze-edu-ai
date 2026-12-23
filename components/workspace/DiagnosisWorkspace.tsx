@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type CSSProperties, type FormEvent } from "react";
 import {
   Activity,
   AlertCircle,
@@ -133,7 +133,11 @@ export function DiagnosisWorkspace({
 
       <div className="grid gap-6 lg:grid-cols-[0.95fr_1.05fr]">
         {/* Input */}
-        <section className="ws-surface flex flex-col p-5 sm:p-6" aria-labelledby="diagnosis-input-title">
+        <section
+          className="ws-surface ws-pop flex flex-col p-5 sm:p-6"
+          style={{ "--pop-index": 0 } as CSSProperties}
+          aria-labelledby="diagnosis-input-title"
+        >
           <div className="flex items-center gap-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--ink)] text-[var(--ivory)]">
               <Activity className="h-4 w-4" aria-hidden />
@@ -252,7 +256,7 @@ export function DiagnosisWorkspace({
             <div className="ws-rise space-y-4" aria-live="polite">
               <MisconceptionReport diagnosis={result.data} />
 
-              <div className="ws-surface p-5">
+              <div className="ws-surface ws-pop p-5" style={{ "--pop-index": 5 } as CSSProperties}>
                 <div className="flex items-center gap-2">
                   <Flag className="h-4 w-4 text-[var(--accent-ink)]" aria-hidden />
                   <h3 className="text-sm font-bold uppercase tracking-wide">Suggested next steps</h3>
@@ -317,7 +321,7 @@ export function DiagnosisWorkspace({
               </p>
             </div>
           ) : (
-            <div className="ws-surface flex flex-col items-center justify-center rounded-xl border-dashed p-10 text-center">
+            <div className="ws-surface ws-pop flex flex-col items-center justify-center rounded-xl border-dashed p-10 text-center" style={{ "--pop-index": 1 } as CSSProperties}>
               <Activity className="h-6 w-6 text-[var(--accent-ink)]" aria-hidden />
               <p className="mt-3 font-semibold">Your report will appear here</p>
               <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-[var(--muted)]">
@@ -330,7 +334,7 @@ export function DiagnosisWorkspace({
       </div>
 
       {/* Tracked misconceptions */}
-      <section className="ws-surface p-5 sm:p-6" aria-labelledby="tracked-title">
+      <section className="ws-surface ws-pop p-5 sm:p-6" style={{ "--pop-index": 2 } as CSSProperties} aria-labelledby="tracked-title">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="ws-label">From your practice</p>

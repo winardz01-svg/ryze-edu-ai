@@ -133,7 +133,7 @@ export function CouncilPreview() {
         </div>
 
         <div className="grid lg:grid-cols-[minmax(0,1fr)_290px]">
-          <div className="min-h-[400px] p-5 sm:p-8" aria-live="polite">
+          <div key={active} className="panel-enter min-h-[400px] p-5 sm:p-8" aria-live="polite">
             {active === "summary" && SUMMARY && (
               <div>
                 <div className="flex flex-wrap items-baseline justify-between gap-3">

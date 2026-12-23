@@ -14,11 +14,13 @@ function ReportCard({
   title,
   icon,
   tone,
+  index = 0,
   children,
 }: {
   title: string;
   icon: React.ReactNode;
   tone: "good" | "bad" | "neutral" | "warn";
+  index?: number;
   children: React.ReactNode;
 }) {
   const tones = {
@@ -34,7 +36,10 @@ function ReportCard({
     warn: "text-[var(--accent-ink)]",
   }[tone];
   return (
-    <div className={`rounded-xl border p-4 ${tones}`}>
+    <div
+      className={`ws-pop rounded-xl border p-4 ${tones}`}
+      style={{ "--pop-index": index } as React.CSSProperties}
+    >
       <p className={`mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide ${heading}`}>
         {icon}
         {title}
@@ -69,6 +74,7 @@ export function MisconceptionReport({
       {/* 2x2 diagnostic cards */}
       <div className="grid gap-3 md:grid-cols-2">
         <ReportCard
+          index={0}
           title="What you understand"
           tone="good"
           icon={<CheckCircle2 className="h-3.5 w-3.5" aria-hidden />}
@@ -87,6 +93,7 @@ export function MisconceptionReport({
         </ReportCard>
 
         <ReportCard
+          index={1}
           title="What you misunderstand"
           tone="bad"
           icon={<AlertTriangle className="h-3.5 w-3.5" aria-hidden />}
@@ -103,6 +110,7 @@ export function MisconceptionReport({
         </ReportCard>
 
         <ReportCard
+          index={2}
           title="Evidence from your explanation"
           tone="neutral"
           icon={<Quote className="h-3.5 w-3.5" aria-hidden />}
@@ -121,6 +129,7 @@ export function MisconceptionReport({
         </ReportCard>
 
         <ReportCard
+          index={3}
           title="Underlying misconception"
           tone="warn"
           icon={<Flag className="h-3.5 w-3.5" aria-hidden />}
@@ -133,7 +142,10 @@ export function MisconceptionReport({
 
       {/* Optional targeted follow-up prompt */}
       {diagnosis.followUpQuestion && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line-strong)] bg-[var(--ivory)]/70 p-3.5 text-sm">
+        <div
+          className="ws-pop flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line-strong)] bg-[var(--ivory)]/70 p-3.5 text-sm"
+          style={{ "--pop-index": 4 } as React.CSSProperties}
+        >
           <div className="max-w-2xl">
             <p className="ws-label">Targeted follow-up</p>
             <p className="mt-1 leading-relaxed text-[var(--ink)]">{diagnosis.followUpQuestion}</p>
