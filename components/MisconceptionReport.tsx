@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, Flag, Quote } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, Flag, Quote } from "lucide-react";
 
 export interface DiagnosisBreakdown {
   understands: string[];
@@ -14,13 +14,17 @@ function ReportCard({
   title,
   icon,
   tone,
+  count,
   index = 0,
+  defaultOpen = true,
   children,
 }: {
   title: string;
   icon: React.ReactNode;
   tone: "good" | "bad" | "neutral" | "warn";
+  count?: number;
   index?: number;
+  defaultOpen?: boolean;
   children: React.ReactNode;
 }) {
   const tones = {
@@ -36,16 +40,28 @@ function ReportCard({
     warn: "text-[var(--accent-ink)]",
   }[tone];
   return (
-    <div
-      className={`ws-pop rounded-xl border p-4 ${tones}`}
+    <details
+      open={defaultOpen}
+      className={`ws-pop group rounded-xl border p-4 ${tones}`}
       style={{ "--pop-index": index } as React.CSSProperties}
     >
-      <p className={`mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide ${heading}`}>
-        {icon}
-        {title}
-      </p>
-      {children}
-    </div>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2">
+        <span className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide ${heading}`}>
+          {icon}
+          {title}
+          {typeof count === "number" && (
+            <span className="ml-0.5 rounded-full bg-white/70 px-1.5 py-0.5 text-[10px] font-bold tabular-nums">
+              {count}
+            </span>
+          )}
+        </span>
+        <ChevronDown
+          className={`h-3.5 w-3.5 shrink-0 transition-transform group-open:rotate-180 ${heading}`}
+          aria-hidden
+        />
+      </summary>
+      <div className="mt-3">{children}</div>
+    </details>
   );
 }
 
@@ -56,6 +72,10 @@ export function MisconceptionReport({
   diagnosis: DiagnosisBreakdown;
   onTryFollowUp?: (question: string) => void;
 }) {
+  const totalPoints = diagnosis.understands.length + diagnosis.misunderstands.length;
+  const understandShare =
+    totalPoints === 0 ? 0 : Math.round((diagnosis.understands.length / totalPoints) * 100);
+
   return (
     <div className="ws-surface space-y-4 rounded-xl p-4 sm:p-5">
       {/* Header summary strip */}
@@ -71,12 +91,39 @@ export function MisconceptionReport({
         </span>
       </div>
 
-      {/* 2x2 diagnostic cards */}
+      {/* Balance bar: how much is understood vs off (real counts from the diagnosis) */}
+      {totalPoints > 0 && (
+        <div>
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="flex items-center gap-1.5 font-semibold text-[var(--good)]">
+              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+              {diagnosis.understands.length} understood
+            </span>
+            <span className="flex items-center gap-1.5 font-semibold text-[var(--bad)]">
+              {diagnosis.misunderstands.length} to fix
+              <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
+            </span>
+          </div>
+          <div
+            role="img"
+            aria-label={`${diagnosis.understands.length} points understood, ${diagnosis.misunderstands.length} points to fix`}
+            className="mt-1.5 flex h-2 overflow-hidden rounded-full border border-[var(--line)] bg-[var(--bad-wash)]"
+          >
+            <span
+              className="h-full bg-[var(--good)] transition-[width] duration-700 ease-out"
+              style={{ width: `${understandShare}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* 2x2 diagnostic cards (each collapsible) */}
       <div className="grid gap-3 md:grid-cols-2">
         <ReportCard
           index={0}
           title="What you understand"
           tone="good"
+          count={diagnosis.understands.length}
           icon={<CheckCircle2 className="h-3.5 w-3.5" aria-hidden />}
         >
           {diagnosis.understands.length > 0 ? (
@@ -96,6 +143,7 @@ export function MisconceptionReport({
           index={1}
           title="What you misunderstand"
           tone="bad"
+          count={diagnosis.misunderstands.length}
           icon={<AlertTriangle className="h-3.5 w-3.5" aria-hidden />}
         >
           {diagnosis.misunderstands.length > 0 ? (
@@ -113,6 +161,7 @@ export function MisconceptionReport({
           index={2}
           title="Evidence from your explanation"
           tone="neutral"
+          count={diagnosis.evidence.length}
           icon={<Quote className="h-3.5 w-3.5" aria-hidden />}
         >
           {diagnosis.evidence.length > 0 ? (

@@ -13,7 +13,8 @@ import { Dashboard } from "@/components/workspace/Dashboard";
 import { DiagnosisWorkspace } from "@/components/workspace/DiagnosisWorkspace";
 import { MindMapWorkspace } from "@/components/workspace/MindMapWorkspace";
 import { TypewriterText } from "@/components/TypewriterText";
-import { FormEvent, useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { FormEvent, useEffect, useId, useRef, useState } from "react";
+import { motion } from "motion/react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -22,11 +23,13 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  Copy,
   History,
   Lightbulb,
   Loader2,
   MessageCircleQuestion,
   RotateCcw,
+  Search,
   Sparkles,
   Target,
   Terminal,
@@ -940,6 +943,77 @@ function SummaryView({ summary }: { summary: Summary }) {
   );
 }
 
+/** Plain-text version of one agent's output, for the copy button. */
+function buildAgentText(id: AgentId, pack: StudyPack): string | null {
+  if (id === "summary") {
+    if (!pack.summary.ok) return null;
+    const s = pack.summary.data;
+    return [s.title, "", ...s.bullets.map((b, i) => `${i + 1}. ${b}`)].join("\n");
+  }
+  if (id === "tutor") {
+    if (!pack.tutor.ok) return null;
+    return pack.tutor.data.map((q, i) => `${i + 1}. ${q.question}\nHint: ${q.hint}`).join("\n\n");
+  }
+  if (id === "quiz") {
+    if (!pack.quiz.ok) return null;
+    return pack.quiz.data
+      .map((q, i) => {
+        const options = q.options
+          .map((option, oi) => `   ${String.fromCharCode(65 + oi)}. ${option}`)
+          .join("\n");
+        const answer = String.fromCharCode(65 + q.correctIndex);
+        return `${i + 1}. ${q.question}\n${options}\nAnswer: ${answer}\n${q.explanation}`;
+      })
+      .join("\n\n");
+  }
+  if (!pack.analogy.ok) return null;
+  return pack.analogy.data;
+}
+
+function CopyButton({ getText, label = "Copy response" }: { getText: () => string | null; label?: string }) {
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    const text = getText();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Clipboard can be blocked (insecure context). Fall back to a hidden textarea.
+      try {
+        const area = document.createElement("textarea");
+        area.value = text;
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand("copy");
+        document.body.removeChild(area);
+      } catch {
+        return;
+      }
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => void copy()}
+      aria-live="polite"
+      className="ws-btn ws-btn-secondary min-h-9 px-3.5 py-1.5 text-xs"
+    >
+      {copied ? (
+        <Check className="h-3.5 w-3.5 text-[var(--good)]" aria-hidden />
+      ) : (
+        <Copy className="h-3.5 w-3.5" aria-hidden />
+      )}
+      {copied ? "Copied" : label}
+    </button>
+  );
+}
+
 function AgentPanel({
   id,
   pack,
@@ -1001,6 +1075,14 @@ function AgentPanel({
           />
         </div>
       )}
+      {(() => {
+        const copyText = buildAgentText(id, pack);
+        return copyText ? (
+          <div className="mt-4 flex justify-end">
+            <CopyButton getText={() => copyText} />
+          </div>
+        ) : null;
+      })()}
       <p className="mt-5 flex items-start gap-2 border-t border-[var(--line)] pt-4 text-xs leading-relaxed text-[var(--muted)]">
         <span aria-hidden className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--good)]" />
         <span>
@@ -1194,6 +1276,14 @@ function HistoryDrawer({
   onClear: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+  const filtered = needle
+    ? sessions.filter(
+        (s) =>
+          s.topic.toLowerCase().includes(needle) || s.material.toLowerCase().includes(needle),
+      )
+    : sessions;
 
   return (
     <div className="ws-surface mt-4 rounded-xl">
@@ -1222,8 +1312,27 @@ function HistoryDrawer({
             </p>
           ) : (
             <>
+              <div className="relative mb-3">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
+                  aria-hidden
+                />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e: { target: { value: string } }) => setQuery(e.target.value)}
+                  placeholder="Search past sessions by topic or notes"
+                  aria-label="Search past sessions"
+                  className="ws-field min-h-10 w-full py-2 pl-9 pr-3 text-sm"
+                />
+              </div>
+              {filtered.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-[var(--line-strong)] bg-[var(--ivory)]/60 p-4 text-sm text-[var(--muted)]">
+                  No sessions match “{query.trim()}”.
+                </p>
+              ) : (
               <ul className="space-y-2">
-                {sessions.map((s) => {
+                {filtered.map((s) => {
                   const okCount = [s.pack.summary, s.pack.tutor, s.pack.quiz, s.pack.analogy].filter(
                     (a) => a.ok,
                   ).length;
@@ -1250,6 +1359,7 @@ function HistoryDrawer({
                   );
                 })}
               </ul>
+              )}
               <button
                 type="button"
                 onClick={onClear}
@@ -1321,22 +1431,6 @@ function BentoAgent({ agent }: { agent: (typeof BENTO_AGENTS)[number] }) {
       <h3 className="mt-4 text-base font-bold">{meta.label}</h3>
       <p className="mt-1 text-sm leading-relaxed text-[var(--muted)]">{meta.description}</p>
     </article>
-  );
-}
-
-function AgentStatusBadge({ status }: { status: "ready" | "failed" | "working" | "idle" }) {
-  const map = {
-    ready: { cls: "text-[var(--good)]", text: "Ready", Icon: CheckCircle2 },
-    failed: { cls: "text-[var(--bad)]", text: "Failed", Icon: XCircle },
-    working: { cls: "text-[var(--accent-ink)]", text: "Working", Icon: Loader2 },
-    idle: { cls: "text-[var(--muted)]", text: "Not built", Icon: Sparkles },
-  }[status];
-  const Icon = map.Icon;
-  return (
-    <span className={`inline-flex shrink-0 items-center gap-1 text-[10px] font-bold uppercase tracking-wide ${map.cls}`}>
-      <Icon className={`h-3 w-3 ${status === "working" ? "animate-spin" : ""}`} aria-hidden />
-      {map.text}
-    </span>
   );
 }
 
@@ -1764,12 +1858,16 @@ export default function WorkspacePage() {
 
           {loading && <CouncilStatus council={council} />}
 
-          {/* Council workspace: agent tools + output */}
-          <section className="mt-7 grid gap-5 lg:grid-cols-[232px_minmax(0,1fr)]" aria-label="AI Council workspace">
-            <aside aria-label="Council agents">
-              <p className="ws-label mb-2">Agents</p>
-              <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
-                {AGENTS.map((meta, metaIndex) => {
+          {/* Council workspace: agent pill selector + output */}
+          <section className="mt-7 space-y-4" aria-label="AI Council workspace">
+            <div className="ws-surface p-1.5 sm:p-2">
+              <p className="ws-label px-2.5 pb-1.5 pt-1">Agents</p>
+              <div
+                role="tablist"
+                aria-label="Council agents"
+                className="no-scrollbar flex gap-1 overflow-x-auto"
+              >
+                {AGENTS.map((meta) => {
                   const Icon = meta.icon;
                   const active = agent === meta.id;
                   const result = pack ? pack[meta.id] : null;
@@ -1782,48 +1880,66 @@ export default function WorkspacePage() {
                           ? "ready"
                           : "failed"
                         : "idle";
+                  const statusLabel = {
+                    ready: "Ready",
+                    failed: "Failed",
+                    working: "Working",
+                    idle: "Not built yet",
+                  }[status];
+                  const dotClass = {
+                    ready: "bg-[var(--good)]",
+                    failed: "bg-[var(--bad)]",
+                    working: "bg-[var(--accent)] animate-pulse",
+                    idle: "bg-[var(--line-strong)]",
+                  }[status];
                   return (
                     <button
                       key={meta.id}
                       type="button"
-                      aria-pressed={active}
+                      role="tab"
+                      aria-selected={active}
+                      aria-controls={`agent-panel-${meta.id}`}
                       onClick={() => setAgent(meta.id)}
-                      style={{ "--pop-index": metaIndex } as CSSProperties}
-                      className={`ws-pop flex items-center gap-3 rounded-lg border p-3 text-left transition ${
-                        active
-                          ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--ivory)]"
-                          : "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--line-strong)] hover:bg-white"
+                      className={`relative flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-left text-xs font-semibold transition-colors sm:text-[13px] ${
+                        active ? "text-[var(--ivory)]" : "text-[var(--ink)] hover:bg-[var(--accent-wash)]"
                       }`}
                     >
+                      {active && (
+                        <motion.span
+                          layoutId="agent-pill-active"
+                          className="absolute inset-0 rounded-full bg-[var(--ink)]"
+                          transition={{ type: "spring", stiffness: 500, damping: 38, mass: 0.7 }}
+                          style={{ zIndex: -1 }}
+                        />
+                      )}
                       <span
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white ${meta.solid}`}
+                        className={`relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-white ${meta.solid}`}
                       >
-                        <Icon className="h-4 w-4" aria-hidden />
+                        <Icon className="h-3 w-3" aria-hidden />
                       </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold leading-tight">{meta.label}</span>
-                        <span
-                          className={`mt-0.5 block truncate text-[11px] leading-tight ${
-                            active ? "text-[var(--ivory)]/65" : "text-[var(--muted)]"
-                          }`}
-                        >
-                          {meta.role}
-                        </span>
-                        <span className="mt-1 block">
-                          <AgentStatusBadge status={status} />
-                        </span>
+                      <span className="relative whitespace-nowrap">{meta.label}</span>
+                      <span
+                        className={`relative h-1.5 w-1.5 shrink-0 rounded-full ${dotClass}`}
+                        title={statusLabel}
+                      >
+                        <span className="sr-only">Status: {statusLabel}</span>
                       </span>
                     </button>
                   );
                 })}
               </div>
-            </aside>
+              <p className="px-2.5 pb-1 pt-1.5 text-[11px] text-[var(--muted)]">
+                {(() => {
+                  const meta = getAgent(agent);
+                  return `${meta.label} — ${meta.description}`;
+                })()}
+              </p>
+            </div>
 
             <div className="min-w-0">
               {(() => {
                 const meta = getAgent(agent);
                 const Icon = meta.icon;
-                const result = pack ? pack[agent] : null;
                 return (
                   <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
                     <div className="flex items-start gap-3">
@@ -1854,7 +1970,13 @@ export default function WorkspacePage() {
               {AGENTS.map((meta) => {
                 const EmptyIcon = meta.icon;
                 return (
-                  <div key={`${packId}-${meta.id}`} hidden={meta.id !== agent} className="panel-enter">
+                  <div
+                    key={`${packId}-${meta.id}`}
+                    id={`agent-panel-${meta.id}`}
+                    role="tabpanel"
+                    hidden={meta.id !== agent}
+                    className="panel-enter"
+                  >
                     {pack ? (
                       <div className={`ws-surface border-l-2 p-4 sm:p-6 ${meta.stripe}`}>
                         <AgentPanel

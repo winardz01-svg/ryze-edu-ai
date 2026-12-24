@@ -78,8 +78,7 @@ export function DiagnosisWorkspace({
   const quizAccuracy = pct(progress.quizCorrect, progress.quizAttempts);
   const rethinksSolved = pct(progress.rethinksSolved, progress.rethinks);
 
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault();
+  async function runDiagnosis() {
     const trimmed = answer.trim();
     if (!trimmed || busy) return;
     setBusy(true);
@@ -112,6 +111,11 @@ export function DiagnosisWorkspace({
     } finally {
       setBusy(false);
     }
+  }
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    await runDiagnosis();
   }
 
   return (
@@ -184,13 +188,23 @@ export function DiagnosisWorkspace({
             </div>
 
             {error && (
-              <p
+              <div
                 role="alert"
-                className="flex items-start gap-2 rounded-lg border border-[var(--bad)]/25 bg-[var(--bad-wash)] p-3 text-sm text-[var(--bad)]"
+                className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-[var(--bad)]/25 bg-[var(--bad-wash)] p-3 text-sm text-[var(--bad)]"
               >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                <span className="leading-relaxed">{error}</span>
-              </p>
+                <p className="flex min-w-0 flex-1 items-start gap-2">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                  <span className="leading-relaxed">{error}</span>
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void runDiagnosis()}
+                  disabled={busy || !answer.trim()}
+                  className="ws-btn ws-btn-secondary min-h-9 shrink-0 px-3 py-1.5 text-xs !text-[var(--ink)]"
+                >
+                  Try again
+                </button>
+              </div>
             )}
 
             <div className="flex flex-wrap items-center gap-3">
@@ -246,11 +260,20 @@ export function DiagnosisWorkspace({
               aria-live="polite"
               className="ws-surface flex flex-col items-center justify-center gap-3 p-10 text-center"
             >
-              <Loader2 className="h-6 w-6 animate-spin text-[var(--accent-ink)]" aria-hidden />
+              <Loader2 className="h-7 w-7 animate-spin text-[var(--accent-ink)]" aria-hidden />
               <p className="text-sm font-semibold">Reading your explanation…</p>
               <p className="max-w-xs text-xs leading-relaxed text-[var(--muted)]">
                 Checking what is accurate, what is off, and which idea links them.
               </p>
+              <div className="mt-2 grid w-full max-w-sm gap-2" aria-hidden>
+                {[0, 1, 2].map((i) => (
+                  <span
+                    key={i}
+                    className="ws-skeleton block h-3 rounded-full"
+                    style={{ width: `${90 - i * 18}%`, animationDelay: `${i * 140}ms` }}
+                  />
+                ))}
+              </div>
             </div>
           ) : result ? (
             <div className="ws-rise space-y-4" aria-live="polite">

@@ -17,6 +17,7 @@ import {
 import { AGENTS, type AgentId } from "@/components/agentMeta";
 import type { Difficulty, StudyPack } from "@/lib/contracts";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
+import { StudyActivity } from "@/components/workspace/StudyActivity";
 
 export interface DashboardMisconception {
   key: string;
@@ -308,6 +309,13 @@ export function Dashboard({
           />
         </div>
       </section>
+
+      {/* Real study activity: weekly summary, chart, calendar and topic progress */}
+      <StudyActivity
+        now={now}
+        sessions={sessions.map((s) => ({ id: s.id, createdAt: s.createdAt, topic: s.topic }))}
+        misconceptions={progress.misconceptions}
+      />
 
       {/* Three workspace overviews */}
       <section className="grid gap-5 lg:grid-cols-2" aria-label="Workspace overview">

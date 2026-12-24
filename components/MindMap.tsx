@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  ChevronDown,
   Minus,
   Plus,
   RefreshCw,
@@ -116,6 +117,7 @@ export function MindMap({
   const [error, setError] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [mapVersion, setMapVersion] = useState(0);
+  const [collapsedBranches, setCollapsedBranches] = useState<Record<number, boolean>>({});
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [selectedNode, setSelectedNode] = useState<{
     branch: string;
@@ -150,6 +152,7 @@ export function MindMap({
         setMapVersion((v) => v + 1);
         setSelectedNode(null);
         setZoom(1);
+        if (!expandBranch) setCollapsedBranches({});
         if (scrollRef.current) {
           scrollRef.current.scrollLeft = 0;
           scrollRef.current.scrollTop = 0;
@@ -294,26 +297,48 @@ export function MindMap({
         </div>
       </div>
 
-      {/* Branch legend */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1">
+      {/* Branch legend + collapse controls */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-1">
         <span className="ws-label">Branches</span>
-        {branches.map((branch, bIdx) => (
-          <button
-            key={`legend-${bIdx}`}
-            type="button"
-            onClick={() =>
-              setSelectedNode({
-                branch: branch.label,
-                text: `Main pillar: ${branch.label} (${branch.subtopics.map((s) => s.label).join(", ")})`,
-                color: branch.color,
-              })
-            }
-            className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)] transition-colors hover:text-[var(--accent-ink)]"
-          >
-            <span className={`h-2 w-2 rounded-full ${(PALETTE[branch.color] ?? PALETTE.violet).dot}`} aria-hidden />
-            {branch.label}
-          </button>
-        ))}
+        {branches.map((branch, bIdx) => {
+          const isCollapsed = !!collapsedBranches[bIdx];
+          return (
+            <span
+              key={`legend-${bIdx}`}
+              className="flex items-center gap-0.5 rounded-full border border-[var(--line)] bg-[var(--paper)] pl-2 pr-1 text-xs font-semibold text-[var(--ink)]"
+            >
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedNode({
+                    branch: branch.label,
+                    text: `Main pillar: ${branch.label} (${branch.subtopics.map((s) => s.label).join(", ")})`,
+                    color: branch.color,
+                  })
+                }
+                className="flex items-center gap-1.5 py-1 transition-colors hover:text-[var(--accent-ink)]"
+              >
+                <span className={`h-2 w-2 rounded-full ${(PALETTE[branch.color] ?? PALETTE.violet).dot}`} aria-hidden />
+                {branch.label}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setCollapsedBranches((prev) => ({ ...prev, [bIdx]: !prev[bIdx] }))
+                }
+                aria-expanded={!isCollapsed}
+                aria-label={`${isCollapsed ? "Expand" : "Collapse"} ${branch.label} branch`}
+                title={`${isCollapsed ? "Expand" : "Collapse"} ${branch.label}`}
+                className="flex h-6 w-6 items-center justify-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--accent-wash)] hover:text-[var(--ink)]"
+              >
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${isCollapsed ? "-rotate-90" : ""}`}
+                  aria-hidden
+                />
+              </button>
+            </span>
+          );
+        })}
       </div>
 
       {/* Radial spider canvas */}
@@ -333,6 +358,7 @@ export function MindMap({
           >
             {branches.map((branch, bIdx) => {
               const colors = PALETTE[branch.color] ?? PALETTE.violet;
+              const isCollapsed = !!collapsedBranches[bIdx];
               const baseAngle = (2 * Math.PI * bIdx) / branches.length - Math.PI * 0.78;
               const hubDist = 205;
               const hx = cx + hubDist * Math.cos(baseAngle);
@@ -356,7 +382,7 @@ export function MindMap({
                     strokeOpacity={0.75}
                   />
 
-                  {branch.subtopics.map((sub, sIdx) => {
+                  {!isCollapsed && branch.subtopics.map((sub, sIdx) => {
                     const offset =
                       subCount === 1 ? 0 : ((sIdx / (subCount - 1)) - 0.5) * spread;
                     const subAngle = baseAngle + offset;
@@ -540,7 +566,19 @@ export function MindMap({
                       fill={colors.hub}
                       stroke={isSelected(branch.label, undefined) ? "#161511" : "#ffffff"}
                       strokeWidth={isSelected(branch.label, undefined) ? 3 : 2.5}
+                      strokeOpacity={isCollapsed ? 1 : 1}
                     />
+                    {isCollapsed && (
+                      <text
+                        y={24}
+                        textAnchor="middle"
+                        fill={colors.stroke}
+                        fontSize="9"
+                        fontWeight="700"
+                      >
+                        +{branch.subtopics.length} sub-topics
+                      </text>
+                    )}
                     {wrapLines(branch.label, 18).map((line, lineIdx, arr) => (
                       <text
                         key={lineIdx}

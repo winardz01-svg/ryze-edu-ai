@@ -718,6 +718,42 @@ body {
   animation: panel-in 300ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
+/* Loading skeleton shimmer for diagnosis and panels. */
+@keyframes ws-skeleton {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.ws-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(22, 21, 17, 0.06) 20%,
+    rgba(22, 21, 17, 0.14) 40%,
+    rgba(22, 21, 17, 0.06) 60%
+  );
+  background-size: 200% 100%;
+  animation: ws-skeleton 1.4s ease-in-out infinite;
+}
+
+/* Mind map node hover and focus feedback. */
+.workspace .mm-node .mm-box {
+  transition: transform 0.18s cubic-bezier(0.34, 1.4, 0.64, 1), filter 0.18s ease, stroke 0.18s ease;
+}
+
+.workspace .mm-node:hover .mm-box,
+.workspace .mm-node:focus-visible .mm-box {
+  transform: scale(1.045);
+  filter: drop-shadow(0 4px 10px rgba(22, 21, 17, 0.22));
+}
+
+.workspace details > summary::-webkit-details-marker {
+  display: none;
+}
+
 /* Typewriter caret. */
 .tw-caret {
   display: inline-block;
@@ -794,5 +830,14 @@ body {
 
   .workspace .mm-box {
     transform: none !important;
+  }
+
+  .ws-skeleton {
+    animation: none !important;
+  }
+
+  .workspace .mm-node:hover .mm-box,
+  .workspace .mm-node:focus-visible .mm-box {
+    transform: none;
   }
 }
